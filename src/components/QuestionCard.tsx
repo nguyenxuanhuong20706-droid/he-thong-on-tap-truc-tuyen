@@ -62,9 +62,36 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     };
   }, [question.metadata, review?.metadata]);
 
-  const isMultiColumn = Boolean(multiColumnData) || qType === 'MULTI_COLUMN_DRAG_DROP';
+  const dragDropMode = React.useMemo<'NONE' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MULTI_COLUMN_DRAG_DROP'>(() => {
+    if (!multiColumnData) {
+      if (qType === 'INLINE_DRAG_DROP') return 'INLINE_DRAG_DROP';
+      if (qType === 'ONE_TO_ONE_MATCHING') return 'ONE_TO_ONE_MATCHING';
+      if (qType === 'MULTI_COLUMN_DRAG_DROP') return 'MULTI_COLUMN_DRAG_DROP';
+      return 'NONE';
+    }
+    const metaMode = question.metadata?.matchingMode || review?.metadata?.matchingMode;
+    if (metaMode === 'INLINE_DRAG_DROP' || qType === 'INLINE_DRAG_DROP') return 'INLINE_DRAG_DROP';
+    if (metaMode === 'ONE_TO_ONE_MATCHING' || qType === 'ONE_TO_ONE_MATCHING') return 'ONE_TO_ONE_MATCHING';
+    if (metaMode === 'MULTI_COLUMN_DRAG_DROP' || qType === 'MULTI_COLUMN_DRAG_DROP') return 'MULTI_COLUMN_DRAG_DROP';
+
+    // Tự động phân biệt 1-1 vs Đa cột (BR-035)
+    const leftCounts = new Map<string, number>();
+    for (const p of multiColumnData.pairs) {
+      if (p?.left) {
+        const k = String(p.left).trim();
+        leftCounts.set(k, (leftCounts.get(k) || 0) + 1);
+      }
+    }
+    const hasMultiCardBucket = Array.from(leftCounts.values()).some((cnt) => cnt >= 2);
+    return hasMultiCardBucket ? 'MULTI_COLUMN_DRAG_DROP' : 'ONE_TO_ONE_MATCHING';
+  }, [multiColumnData, qType, question.metadata, review?.metadata]);
+
+  const isInlineDragDrop = dragDropMode === 'INLINE_DRAG_DROP';
+  const isOneToOneMatching = dragDropMode === 'ONE_TO_ONE_MATCHING';
+  const isMultiColumn = dragDropMode === 'MULTI_COLUMN_DRAG_DROP';
+  const isAnyPairDragDrop = dragDropMode !== 'NONE';
   const isFillBlank = qType === 'FILL_BLANKS';
-  const isMatching = (qType === 'MATCHING' || qType === 'DRAG_DROP') && !isMultiColumn;
+  const isMatching = (qType === 'MATCHING' || qType === 'DRAG_DROP') && !isAnyPairDragDrop;
   const isTrueFalse = qType === 'TRUE_FALSE_GROUP';
 
   // State evaluation (either from final submission or live verification)
@@ -208,6 +235,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const moveTokenToCol = (token: string, targetCol: string, fromCol?: string) => {
     if (hasEvaluated || !multiColumnData) return;
+    const isStrictOneToOne = isInlineDragDrop || isOneToOneMatching;
     setColumnAssignments((prev) => {
       const next: Record<string, string[]> = {};
       for (const col of multiColumnData.columns) {
@@ -216,8 +244,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       if (fromCol && next[fromCol]) {
         next[fromCol] = next[fromCol].filter((t) => t !== token);
       }
-      if (!next[targetCol].includes(token)) {
-        next[targetCol].push(token);
+      if (isStrictOneToOne) {
+        // Ràng buộc 1-1: Mỗi ô chỉ chứa tối đa 1 thẻ; nếu ô đã có thẻ cũ thì tự đẩy về kho
+        next[targetCol] = [token];
+      } else {
+        if (!next[targetCol].includes(token)) {
+          next[targetCol].push(token);
+        }
       }
       return next;
     });
@@ -383,6 +416,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           {isMultiColumn && (
             <span className="inline-block bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
               Kéo thả vào cột tương ứng
+            </span>
+          )}
+
+          {isInlineDragDrop && (
+            <span className="inline-block bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+              Kéo thả vào chỗ trống (1-1)
+            </span>
+          )}
+
+          {isOneToOneMatching && (
+            <span className="inline-block bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+              Ghép cặp tương ứng (1-1)
             </span>
           )}
         </div>
@@ -851,9 +896,432 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       )}
 
       {/* ========================================================================= */}
+      {/* DẠNG 3.7: INLINE_DRAG_DROP (Kéo thả 1-1 vào khoảng trống trong câu) */}
+      {/* ========================================================================= */}
+      {isInlineDragDrop && multiColumnData && (
+        <div className="space-y-5">
+          {/* Kho thẻ đáp án nằm trên toàn bộ khung lớn */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                Kho thẻ thuật ngữ ({poolTokens.length} thẻ còn lại):
+              </span>
+              {!hasEvaluated && selectedPoolToken && (
+                <span className="text-xs text-purple-600 font-semibold animate-pulse">
+                  Đã chọn 1 thẻ — Bấm vào khoảng trống muốn điền
+                </span>
+              )}
+            </div>
+
+            {poolTokens.length === 0 ? (
+              <div className="text-xs text-slate-400 italic py-1.5">
+                (Đã điền hết các thẻ. Có thể bấm × hoặc kéo thẻ khác để thay đổi phương án)
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2.5">
+                {poolTokens.map((token) => {
+                  const isSelected = selectedPoolToken === token;
+                  const expectedCol = hasEvaluated
+                    ? multiColumnData.pairs.find(
+                        (p: any) => p.right.trim().toLowerCase() === token.trim().toLowerCase()
+                      )?.left
+                    : null;
+
+                  return (
+                    <div
+                      key={token}
+                      draggable={!hasEvaluated}
+                      onDragStart={(e) => handleDragStart(e, token)}
+                      onClick={() => {
+                        if (hasEvaluated) return;
+                        setSelectedPoolToken(isSelected ? null : token);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all select-none duration-150 ${
+                        hasEvaluated
+                          ? expectedCol
+                            ? 'border-2 border-dashed border-rose-400 bg-rose-50 text-rose-700 font-semibold cursor-default'
+                            : 'border border-slate-200 bg-slate-100 text-slate-400 opacity-60 cursor-default'
+                          : isSelected
+                          ? 'border-2 border-purple-600 bg-purple-50 text-purple-900 font-bold shadow-sm ring-2 ring-purple-600/20 cursor-pointer'
+                          : 'border border-purple-200 bg-white text-slate-800 hover:border-purple-400 hover:text-purple-700 hover:shadow-xs cursor-grab active:cursor-grabbing'
+                      }`}
+                    >
+                      {token}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Khung lớn chứa N khung nhỏ xếp thành hàng dọc, mỗi hàng 1 câu có khoảng trống inline */}
+          <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3">
+            {multiColumnData.columns.map((sentenceWithBlank) => {
+              const placedToken = (columnAssignments[sentenceWithBlank] || [])[0] || null;
+              const isOver = dragOverCol === sentenceWithBlank;
+              const isCorrectPlacement = placedToken
+                ? multiColumnData.pairs.some(
+                    (p: any) =>
+                      p.left.trim().toLowerCase() === sentenceWithBlank.trim().toLowerCase() &&
+                      p.right.trim().toLowerCase() === placedToken.trim().toLowerCase()
+                  )
+                : false;
+
+              // Tách câu tại vị trí khoảng trống (___ hoặc [BLANK])
+              const parts = sentenceWithBlank.split(/_{3,}|\[BLANK\]/i);
+              const beforeText = parts[0] || '';
+              const afterText = parts.slice(1).join('___');
+
+              return (
+                <div
+                  key={sentenceWithBlank}
+                  onDragOver={(e) => {
+                    if (!hasEvaluated) {
+                      e.preventDefault();
+                      setDragOverCol(sentenceWithBlank);
+                    }
+                  }}
+                  onDragLeave={() => setDragOverCol(null)}
+                  onDrop={(e) => handleDropOnCol(e, sentenceWithBlank)}
+                  onClick={() => {
+                    if (!hasEvaluated && selectedPoolToken) {
+                      moveTokenToCol(selectedPoolToken, sentenceWithBlank);
+                    }
+                  }}
+                  className={`p-3.5 sm:p-4 rounded-xl border bg-white text-xs sm:text-sm text-slate-800 leading-relaxed transition-all ${
+                    isOver
+                      ? 'border-purple-500 ring-2 ring-purple-500/20 bg-purple-50/30'
+                      : 'border-slate-200/90'
+                  }`}
+                >
+                  <span>{beforeText}</span>
+                  <span
+                    className={`inline-flex items-center align-middle gap-1.5 mx-1.5 px-3 py-1 rounded-xl border-2 min-w-[130px] justify-center transition-all select-none ${
+                      placedToken
+                        ? hasEvaluated
+                          ? isCorrectPlacement
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold'
+                            : 'border-rose-400 bg-rose-50 text-rose-900 font-bold'
+                          : 'border-purple-400 bg-purple-50 text-purple-900 font-semibold cursor-grab active:cursor-grabbing'
+                        : hasEvaluated
+                        ? 'border-dashed border-rose-300 bg-rose-50/50 text-rose-400 italic text-xs'
+                        : isOver || selectedPoolToken
+                        ? 'border-dashed border-purple-500 bg-purple-50/60 text-purple-600 text-xs cursor-pointer'
+                        : 'border-dashed border-slate-300 bg-slate-50 text-slate-400 italic text-xs'
+                    }`}
+                    draggable={Boolean(placedToken && !hasEvaluated)}
+                    onDragStart={(e) => {
+                      if (placedToken) handleDragStart(e, placedToken, sentenceWithBlank);
+                    }}
+                  >
+                    {placedToken ? (
+                      <>
+                        <span>{placedToken}</span>
+                        {!hasEvaluated && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              returnTokenToPool(placedToken, sentenceWithBlank);
+                            }}
+                            className="w-4 h-4 rounded-full bg-purple-200/70 hover:bg-rose-200 hover:text-rose-700 text-purple-700 flex items-center justify-center text-[11px] cursor-pointer"
+                            title="Trả thẻ về kho"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span>{hasEvaluated ? '(Bỏ trống)' : 'Kéo thả thẻ vào đây'}</span>
+                    )}
+                  </span>
+                  <span>{afterText}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Hàng điều khiển: Nút Xác nhận / Trạng thái Đúng-Sai */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-slate-500 italic">
+              {hasEvaluated
+                ? isCorrectResult
+                  ? 'Hoàn thành chính xác tất cả các khoảng trống!'
+                  : 'Có khoảng trống điền chưa đúng. Xem khung đối chiếu chuẩn bên dưới.'
+                : '* Kéo mỗi thẻ vào đúng 1 khoảng trống (1-1). Có thể thay đổi phương án trước khi bấm Xác nhận.'}
+            </span>
+
+            {!hasEvaluated ? (
+              <button
+                type="button"
+                onClick={handleConfirmMultiColumn}
+                className="px-6 py-2.5 rounded-2xl font-bold text-sm bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-sm shadow-purple-600/20 cursor-pointer transition-all flex items-center justify-center select-none"
+              >
+                Xác nhận
+              </button>
+            ) : (
+              <div
+                className={`px-6 py-2 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center cursor-default select-none transition-all ${
+                  isCorrectResult
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/20'
+                    : 'bg-rose-600 text-white shadow-rose-600/20'
+                }`}
+              >
+                {isCorrectResult ? 'Đúng' : 'Sai'}
+              </div>
+            )}
+          </div>
+
+          {/* TẦNG 2: KHUNG ĐỐI CHIẾU CHUẨN (Chỉ xuất hiện khi làm SAI) */}
+          {hasEvaluated && !isCorrectResult && (
+            <div className="mt-5 pt-5 border-t border-slate-200/90 animate-fadeIn">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Đáp án chuẩn từng câu:
+                </span>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/90 space-y-2.5">
+                {multiColumnData.columns.map((sentenceWithBlank) => {
+                  const correctItem = multiColumnData.pairs.find((p: any) => p.left === sentenceWithBlank)?.right || '';
+                  const parts = sentenceWithBlank.split(/_{3,}|\[BLANK\]/i);
+                  return (
+                    <div
+                      key={sentenceWithBlank}
+                      className="p-3 rounded-xl bg-white border border-emerald-200 text-xs sm:text-sm text-slate-800 leading-relaxed"
+                    >
+                      <span>{parts[0] || ''}</span>
+                      <span className="inline-block mx-1 px-2.5 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold">
+                        {correctItem}
+                      </span>
+                      <span>{parts.slice(1).join('___')}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* DẠNG 3.8: ONE_TO_ONE_MATCHING (Kéo thả ghép cặp 1-1 hàng ngang) */}
+      {/* ========================================================================= */}
+      {isOneToOneMatching && multiColumnData && (
+        <div className="space-y-5">
+          {/* Kho thẻ đáp án nằm phía trên toàn bộ khung */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                Kho thẻ đáp án ({poolTokens.length} thẻ còn lại):
+              </span>
+              {!hasEvaluated && selectedPoolToken && (
+                <span className="text-xs text-purple-600 font-semibold animate-pulse">
+                  Đã chọn 1 thẻ — Bấm vào ô trống bên phải hàng muốn ghép
+                </span>
+              )}
+            </div>
+
+            {poolTokens.length === 0 ? (
+              <div className="text-xs text-slate-400 italic py-1.5">
+                (Đã ghép toàn bộ thẻ vào các hàng. Có thể kéo đổi giữa các hàng hoặc bấm × để thay đổi phương án)
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2.5">
+                {poolTokens.map((token) => {
+                  const isSelected = selectedPoolToken === token;
+                  const expectedCol = hasEvaluated
+                    ? multiColumnData.pairs.find(
+                        (p: any) => p.right.trim().toLowerCase() === token.trim().toLowerCase()
+                      )?.left
+                    : null;
+
+                  return (
+                    <div
+                      key={token}
+                      draggable={!hasEvaluated}
+                      onDragStart={(e) => handleDragStart(e, token)}
+                      onClick={() => {
+                        if (hasEvaluated) return;
+                        setSelectedPoolToken(isSelected ? null : token);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all select-none duration-150 ${
+                        hasEvaluated
+                          ? expectedCol
+                            ? 'border-2 border-dashed border-rose-400 bg-rose-50 text-rose-700 font-semibold cursor-default'
+                            : 'border border-slate-200 bg-slate-100 text-slate-400 opacity-60 cursor-default'
+                          : isSelected
+                          ? 'border-2 border-purple-600 bg-purple-50 text-purple-900 font-bold shadow-sm ring-2 ring-purple-600/20 cursor-pointer'
+                          : 'border border-purple-200 bg-white text-slate-800 hover:border-purple-400 hover:text-purple-700 hover:shadow-xs cursor-grab active:cursor-grabbing'
+                      }`}
+                    >
+                      {token}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Danh sách N hàng ghép cặp 1-1: Vế trái cố định + Ô thả ngang hàng bên phải */}
+          <div className="space-y-3">
+            {multiColumnData.columns.map((leftText) => {
+              const placedToken = (columnAssignments[leftText] || [])[0] || null;
+              const isOver = dragOverCol === leftText;
+              const isCorrectPlacement = placedToken
+                ? multiColumnData.pairs.some(
+                    (p: any) =>
+                      p.left.trim().toLowerCase() === leftText.trim().toLowerCase() &&
+                      p.right.trim().toLowerCase() === placedToken.trim().toLowerCase()
+                  )
+                : false;
+
+              return (
+                <div
+                  key={leftText}
+                  className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3"
+                >
+                  {/* Khung vế trái cố định */}
+                  <div className="flex-1 px-4 py-3 rounded-xl bg-slate-100/90 border border-slate-200/90 text-slate-800 text-xs sm:text-sm font-medium leading-relaxed">
+                    {leftText}
+                  </div>
+
+                  {/* Ô thả ngang hàng ngay bên phải sau câu ghép (Ràng buộc 1-1) */}
+                  <div
+                    onDragOver={(e) => {
+                      if (!hasEvaluated) {
+                        e.preventDefault();
+                        setDragOverCol(leftText);
+                      }
+                    }}
+                    onDragLeave={() => setDragOverCol(null)}
+                    onDrop={(e) => handleDropOnCol(e, leftText)}
+                    onClick={() => {
+                      if (!hasEvaluated && selectedPoolToken) {
+                        moveTokenToCol(selectedPoolToken, leftText);
+                      }
+                    }}
+                    className={`sm:w-[40%] md:w-[38%] min-h-[48px] px-3.5 py-2.5 rounded-xl border-2 transition-all flex items-center justify-between gap-2 select-none ${
+                      placedToken
+                        ? hasEvaluated
+                          ? isCorrectPlacement
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                            : 'border-rose-400 bg-rose-50 text-rose-950 font-semibold'
+                          : isOver
+                          ? 'border-purple-600 bg-purple-50 text-purple-950 ring-2 ring-purple-500/20'
+                          : 'border-purple-300 bg-white text-slate-800 font-medium shadow-xs cursor-grab active:cursor-grabbing hover:border-purple-400'
+                        : hasEvaluated
+                        ? 'border-dashed border-rose-300 bg-rose-50/40 text-rose-400 italic text-xs justify-center'
+                        : isOver || selectedPoolToken
+                        ? 'border-dashed border-purple-500 bg-purple-50/60 text-purple-700 text-xs justify-center cursor-pointer ring-2 ring-purple-500/15'
+                        : 'border-dashed border-slate-300 bg-slate-50/50 text-slate-400 italic text-xs justify-center'
+                    }`}
+                    draggable={Boolean(placedToken && !hasEvaluated)}
+                    onDragStart={(e) => {
+                      if (placedToken) handleDragStart(e, placedToken, leftText);
+                    }}
+                  >
+                    {placedToken ? (
+                      <>
+                        <span className="text-xs sm:text-sm leading-snug flex-1">{placedToken}</span>
+                        {!hasEvaluated && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              returnTokenToPool(placedToken, leftText);
+                            }}
+                            className="w-5 h-5 rounded-full bg-slate-100 hover:bg-rose-100 hover:text-rose-600 text-slate-400 flex items-center justify-center text-xs shrink-0 cursor-pointer transition-colors"
+                            title="Trả thẻ về kho"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span>
+                        {hasEvaluated
+                          ? '(Chưa ghép)'
+                          : selectedPoolToken
+                          ? 'Bấm để thả thẻ vào đây'
+                          : 'Kéo thả đáp án vào đây'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Hàng điều khiển: Nút Xác nhận / Trạng thái Đúng-Sai */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-slate-500 italic">
+              {hasEvaluated
+                ? isCorrectResult
+                  ? 'Hoàn thành chính xác toàn bộ các cặp ghép!'
+                  : 'Có cặp ghép chưa chính xác. Xem bảng đối chiếu chuẩn bên dưới.'
+                : '* Kéo thả mỗi thẻ vào đúng 1 ô bên phải (1-1). Có thể thay đổi phương án trước khi bấm Xác nhận.'}
+            </span>
+
+            {!hasEvaluated ? (
+              <button
+                type="button"
+                onClick={handleConfirmMultiColumn}
+                className="px-6 py-2.5 rounded-2xl font-bold text-sm bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-sm shadow-purple-600/20 cursor-pointer transition-all flex items-center justify-center select-none"
+              >
+                Xác nhận
+              </button>
+            ) : (
+              <div
+                className={`px-6 py-2 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center cursor-default select-none transition-all ${
+                  isCorrectResult
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/20'
+                    : 'bg-rose-600 text-white shadow-rose-600/20'
+                }`}
+              >
+                {isCorrectResult ? 'Đúng' : 'Sai'}
+              </div>
+            )}
+          </div>
+
+          {/* TẦNG 2: BẢNG ĐỐI CHIẾU CHUẨN 1-1 (Chỉ xuất hiện khi làm SAI) */}
+          {hasEvaluated && !isCorrectResult && (
+            <div className="mt-5 pt-5 border-t border-slate-200/90 animate-fadeIn">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Bảng đối chiếu cặp ghép chuẩn:
+                </span>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/90 space-y-2.5">
+                {multiColumnData.columns.map((leftText) => {
+                  const correctRight = multiColumnData.pairs.find((p: any) => p.left === leftText)?.right || '';
+                  return (
+                    <div
+                      key={leftText}
+                      className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3"
+                    >
+                      <div className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-emerald-200 text-slate-800 text-xs sm:text-sm font-medium">
+                        {leftText}
+                      </div>
+                      <div className="sm:w-[40%] md:w-[38%] px-3.5 py-2.5 rounded-xl bg-emerald-100/70 border border-emerald-300 text-emerald-950 text-xs sm:text-sm font-bold">
+                        {correctRight}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* DẠNG 4: SINGLE_CHOICE / MULTIPLE_CHOICE (Hình 1 & 2) */}
       {/* ========================================================================= */}
-      {!isFillBlank && !isMatching && !isMultiColumn && !isTrueFalse && (
+      {!isFillBlank && !isMatching && !isAnyPairDragDrop && !isTrueFalse && (
         <div className="space-y-3">
           {question.options.map((option) => {
             const displayLetter = option.displayKey || option.key;

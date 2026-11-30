@@ -2,8 +2,8 @@
 ## (QUIZ BUSINESS RULES & SPECIFICATION)
 
 * **Mã tài liệu:** `DOC-BR-001`
-* **Phiên bản:** `1.1.0`
-* **Ngày cập nhật:** `27/11/2026`
+* **Phiên bản:** `1.2.0`
+* **Ngày cập nhật:** `30/11/2026`
 * **Trạng thái:** `BUSINESS SPECIFICATION — CHƯA TRIỂN KHAI` (Single Source of Truth)
 * **Đối tượng áp dụng:** Kỹ sư phần mềm, AI Assistant (Antigravity), Chuyên viên kiểm thử (QA/QC), Chuyên viên nhập liệu.
 
@@ -27,13 +27,15 @@ Tất cả các điều khoản trong tài liệu này được gắn nhãn minh
    * 3.4. [Dạng 4: DRAG_DROP (Kéo thả / Sắp xếp câu / Điền từ)](#34-dạng-4-drag_drop-kéo-thả--sắp-xếp-câu--điền-từ)
    * 3.5. [Dạng 5: TEXT_INPUT (Nhập đáp án trực tiếp)](#35-dạng-5-text_input-nhập-đáp-án-trực-tiếp)
    * 3.6. [Dạng 6: MULTI_COLUMN_DRAG_DROP (Kéo thả phân loại đa cột / đa khung)](#36-dạng-6-multi_column_drag_drop-kéo-thả-phân-loại-đa-cột--đa-khung)
+   * 3.7. [Dạng 7: INLINE_DRAG_DROP (Kéo thả 1-1 vào khoảng trống trong câu)](#37-dạng-7-inline_drag_drop-kéo-thả-1-1-vào-khoảng-trống-trong-câu)
+   * 3.8. [Dạng 8: ONE_TO_ONE_MATCHING (Kéo thả ghép cặp 1-1 hàng ngang)](#38-dạng-8-one_to_one_matching-kéo-thả-ghép-cặp-1-1-hàng-ngang)
 4. [Đặc tả Đề bài Đọc hiểu (PASSAGE)](#4-đặc-tả-đề-bài-đọc-hiểu-passage)
 5. [Nguyên tắc Xáo trộn & Bảo toàn Đáp án (Anti-tamper Shuffling)](#5-nguyên-tắc-xáo-trộn--bảo-toàn-đáp-án-anti-tamper-shuffling)
 6. [Phân định Trách nhiệm Backend & Frontend](#6-phân-định-trách-nhiệm-backend--frontend)
 7. [Vòng đời Lượt làm bài (Attempt Lifecycle)](#7-vòng-đời-lượt-làm-bài-attempt-lifecycle)
 8. [Nghiệp vụ "Làm lại câu sai" (Retry Failed Questions)](#8-nghiệp-vụ-làm-lại-câu-sai-retry-failed-questions)
 9. [Quy chuẩn Import Word & Quản trị Ngân hàng Câu hỏi](#9-quy-chuẩn-import-word--quản-trị-ngân-hàng-câu-hỏi)
-10. [Ma trận Kiểm thử Hồi quy (25 Test Cases Bắt buộc)](#10-ma-trận-kiểm-thử-hồi-quy-25-test-cases-bắt-buộc)
+10. [Ma trận Kiểm thử Hồi quy (27 Test Cases Bắt buộc)](#10-ma-trận-kiểm-thử-hồi-quy-27-test-cases-bắt-buộc)
 11. [Tiêu chí Chặn Xuất bản (Go/No-Go Gateways)](#11-tiêu-chí-chặn-xuất-bản-gono-go-gateways)
 12. [Quy định Bắt buộc Tham chiếu Tài liệu đối với Antigravity](#12-quy-định-bắt-buộc-tham-chiếu-tài-liệu-đối-với-antigravity)
 
@@ -234,6 +236,42 @@ Hỗ trợ 2 biến thể nghiệp vụ:
 
 ---
 
+### 3.7. Dạng 7: `INLINE_DRAG_DROP` (Kéo thả 1-1 vào khoảng trống trong câu)
+
+* **Đặc điểm:**
+  * Là biến thể 1-1 của dạng `MULTI_COLUMN_DRAG_DROP`: Đề bài cung cấp $N$ thẻ thuật ngữ (hoặc nhiều hơn nếu có thẻ nhiễu) ở **kho thẻ phía trên toàn bộ khung lớn**, và bên dưới là **1 khung lớn chứa $N$ khung nhỏ xếp thành hàng dọc** (mỗi hàng là 1 câu văn độc lập có **1 khoảng trống** lồng trực tiếp bên trong câu để đặt thẻ vào).
+* **Quy tắc thao tác & Ràng buộc 1-1 `[CONFIRMED]`:**
+  1. **Ràng buộc 1-1 tuyệt đối:** Mỗi khoảng trống (ô con) chỉ được chứa **tối đa 1 thẻ**. Khi học viên kéo một thẻ mới vào khoảng trống đang chứa thẻ cũ, hệ thống tự động đẩy thẻ cũ trở về kho thẻ phía trên (hoặc cho phép hoán đổi / gỡ thẻ bằng nút `×` để thay đổi phương án thoải mái).
+  2. **Vị trí kho thẻ:** Toàn bộ các thẻ chưa đặt luôn nằm ở khung kho thẻ phía trên cùng, nằm trên toàn bộ khung lớn chứa các câu.
+  3. **Tương tác kép:** Hỗ trợ cả kéo thả trực tiếp (HTML5 Drag & Drop) lẫn bấm chọn nhanh (Click-to-Move).
+  4. **Bắt buộc có nút "Xác nhận":** Tuyệt đối không tự động chấm khi vừa thả thẻ cuối cùng. Học viên được tự do đổi phương án cho đến khi chủ động bấm nút **"Xác nhận"** để chốt và chấm điểm.
+* **Quy tắc chấm điểm & Phản hồi 2 tầng sạch `[CONFIRMED]`:**
+  * Áp dụng nguyên tắc **BR-001 (Chấm tức thời)** và **BR-002 (Nhị phân 100%)**: Đúng tất cả $N$ khoảng trống $\longrightarrow \mathbf{CORRECT}$; sai hoặc bỏ trống bất kỳ 1 khoảng trống nào $\longrightarrow \mathbf{INCORRECT}$.
+  * **Tầng 1 (Bài làm của học viên):** Khóa tương tác; thẻ đặt đúng khoảng trống hiện màu xanh lá, thẻ đặt sai hiện màu đỏ.
+  * **Tầng 2 (Đối chiếu đáp án chuẩn):** Nếu làm ĐÚNG 100% $\rightarrow$ KHÔNG hiện Tầng 2. Nếu có SAI $\rightarrow$ hiện khung đối chiếu chuẩn bên dưới gồm $N$ câu hoàn chỉnh với các thẻ đúng được tô xanh lá nổi bật.
+
+---
+
+### 3.8. Dạng 8: `ONE_TO_ONE_MATCHING` (Kéo thả ghép cặp 1-1 hàng ngang)
+
+* **Đặc điểm:**
+  * Là biến thể ghép cặp 1-1 hàng ngang của dạng kéo thả: Kho thẻ đáp án nằm phía trên toàn bộ khung; bên dưới là danh sách $N$ hàng xếp dọc ($N \ge 2$, ví dụ 3, 4 hoặc 5 cặp).
+  * **Cấu trúc mỗi hàng:** Gồm **khung vế trái cố định** (hiển thị câu/khái niệm/sự kiện) và **1 ô thả khoảng trống đặt ngang hàng ngay bên phải sau câu ghép**.
+* **Quy tắc thao tác & Ràng buộc 1-1 `[CONFIRMED]`:**
+  1. **Ràng buộc 1-1 tuyệt đối:** Mỗi ô thả bên phải chỉ nhận **tối đa 1 thẻ**. Nếu kéo thẻ mới vào ô đã có thẻ, thẻ cũ tự động quay về kho thẻ phía trên.
+  2. **Cho phép thay đổi phương án linh hoạt:** Trước khi bấm "Xác nhận", học viên có thể kéo chuyển thẻ giữa các hàng, kéo trả thẻ về kho hoặc bấm nút `×` để gỡ thẻ.
+  3. **Tương tác kép:** Hỗ trợ kéo thả trực tiếp (HTML5 Drag & Drop) và click chọn thẻ rồi click vào ô thả bên phải.
+  4. **Bắt buộc có nút "Xác nhận":** Không tự động chấm khi vừa thả thẻ cuối; chỉ chấm điểm và khóa câu khi học viên chủ động bấm **"Xác nhận"**.
+* **Quy tắc chấm điểm & Phản hồi 2 tầng sạch `[CONFIRMED]`:**
+  * Tuân thủ **BR-001** và **BR-002**: Đúng 100% cả $N$ cặp 1-1 $\longrightarrow \mathbf{CORRECT}$; sai hoặc bỏ trống từ 1 cặp trở lên $\longrightarrow \mathbf{INCORRECT}$.
+  * **Tầng 1 (Bài làm của học viên):** Khóa tương tác; từng ô bên phải hiện màu xanh lá nếu ghép đúng, màu đỏ nếu ghép sai.
+  * **Tầng 2 (Đối chiếu đáp án chuẩn):** Nếu làm ĐÚNG 100% $\rightarrow$ KHÔNG hiện Tầng 2. Nếu có SAI $\rightarrow$ hiển thị khung đối chiếu đáp án chuẩn bên dưới xếp theo từng hàng ngang (vế trái + thẻ đúng màu xanh lá bên phải).
+* **Quy tắc Xem lại bài làm & Làm lại câu sai (áp dụng cho cả 3.7 và 3.8) `[CONFIRMED]`:**
+  * **Xem lại (Review Mode):** Giữ nguyên Tầng 1 (xanh/đỏ) ở trạng thái Read-only + hiện Tầng 2 nếu sai.
+  * **Làm lại câu sai (Retry Mode):** Clean Slate — trả toàn bộ thẻ về kho phía trên, làm trống tất cả các ô thả, ẩn Tầng 2, mở khóa nút "Xác nhận".
+
+---
+
 ## 4. ĐẶC TẢ ĐỀ BÀI ĐỌC HIỂU (PASSAGE)
 
 ### BR-004 `[CONFIRMED]` Bản chất của Passage
@@ -379,6 +417,8 @@ Tài liệu quy định cách thức xử lý cho mọi tình huống mạng và
     * `DRAG_DROP`: Khung câu ghép hiển thị câu trả lời; nếu sai hiện `Đáp án chuẩn: ...` ở góc trên bên phải ngang hàng với "Câu X".
     * `TEXT_INPUT`: Ô input hiển thị text đã trả lời; nút bên cạnh mang trạng thái "Đúng" hoặc "Sai"; nếu sai hiện `Đáp án đúng: ...` ở góc trên bên phải.
     * `MULTI_COLUMN_DRAG_DROP`: Giữ nguyên các thẻ đã kéo vào cột (xanh/đỏ); nếu câu sai hiển thị bảng đối chiếu chuẩn gồm $N$ cột bên dưới; không icon rườm rà.
+    * `INLINE_DRAG_DROP`: Giữ nguyên thẻ đã thả vào từng khoảng trống trong câu (xanh/đỏ); nếu câu sai hiển thị khung đối chiếu $N$ câu chuẩn bên dưới.
+    * `ONE_TO_ONE_MATCHING`: Giữ nguyên thẻ đã ghép bên phải từng hàng (xanh/đỏ); nếu câu sai hiển thị khung đối chiếu $N$ hàng chuẩn bên dưới.
     * `PASSAGE`: Giữ nguyên khung đề bo góc tròn bên trên, câu hỏi in đậm bên dưới.
 * **Bảo toàn:** Tuyệt đối không tạo lượt làm mới khi học viên chỉ vào xem lại bài làm.
 
@@ -487,9 +527,9 @@ Tài liệu quy định cách thức xử lý cho mọi tình huống mạng và
 
 ---
 
-## 10. MA TRẬN KIỂM THỬ HỒI QUY (25 TEST CASES BẮT BUỘC)
+## 10. MA TRẬN KIỂM THỬ HỒI QUY (27 TEST CASES BẮT BUỘC)
 
-Bất kỳ thay đổi nào liên quan đến logic thi cử, xáo trộn hoặc chấm điểm đều bắt buộc phải chạy và đạt **100% PASS** toàn bộ 25 test case dưới đây trước khi triển khai:
+Bất kỳ thay đổi nào liên quan đến logic thi cử, xáo trộn hoặc chấm điểm đều bắt buộc phải chạy và đạt **100% PASS** toàn bộ 27 test case dưới đây trước khi triển khai:
 
 | Mã Test | Tên Test Case | Điều kiện trước & Dữ liệu đầu vào | Các bước thực hiện | Kết quả kỳ vọng | Mức độ nghiêm trọng nếu fail |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -518,6 +558,8 @@ Bất kỳ thay đổi nào liên quan đến logic thi cử, xáo trộn hoặc
 | **TC-23** | Backend từ chối sửa câu đã chấm | Câu hỏi đã được Backend chấm và khóa. | Dùng API gửi đáp án mới đè lên câu hỏi đó. | Backend từ chối và giữ nguyên kết quả đã khóa trước đó. | **CRITICAL** |
 | **TC-24** | Đẳng thức bảo toàn tổng số câu | Kiểm tra mọi lượt làm bài đã hoàn thành trong hệ thống. | Truy vấn Database so sánh: `correctCount + wrongCount` với `totalQuestions`. | 100% các bản ghi đều có tổng khớp hoàn hảo, không lệch dù chỉ 1 câu. | **BLOCKER** |
 | **TC-25** | MULTI_COLUMN_DRAG_DROP phân loại đa cột và đối chiếu chuẩn | Câu hỏi phân loại vào 2 cột. Kéo 4 thẻ vào 2 cột (3 thẻ đúng, 1 thẻ sai cột). | Bấm nút "Xác nhận". | Hệ thống khóa tương tác; 3 thẻ đúng viền xanh, 1 thẻ sai viền đỏ; hiển thị bảng đối chiếu chuẩn 2 cột bên dưới với các thẻ đúng vị trí; tính `INCORRECT`. | **CRITICAL** |
+| **TC-26** | INLINE_DRAG_DROP kéo thả 1-1 vào khoảng trống trong câu | Câu có 3 câu văn nhỏ xếp dọc, mỗi câu 1 khoảng trống và 3 thẻ trên kho. | Kéo thẻ vào từng ô trống (1 ô sai, 2 ô đúng), đổi phương án rồi bấm "Xác nhận". | Mỗi ô chỉ giữ tối đa 1 thẻ; sau khi bấm Xác nhận khóa tương tác; ô đúng xanh, ô sai đỏ; hiện khung đối chiếu 3 câu chuẩn bên dưới; tính `INCORRECT`. | **CRITICAL** |
+| **TC-27** | ONE_TO_ONE_MATCHING ghép cặp 1-1 hàng ngang | Câu có 4 hàng vế trái + 4 ô thả ngang hàng bên phải và 4 thẻ trên kho. | Kéo đúng 4 thẻ vào 4 ô bên phải và bấm "Xác nhận". | Mỗi ô chỉ nhận 1 thẻ; sau khi bấm Xác nhận khóa tương tác; cả 4 ô hiện xanh lá; KHÔNG hiện khung đối chiếu bên dưới; tính `CORRECT`. | **CRITICAL** |
 
 ---
 
@@ -620,8 +662,22 @@ Nếu trong tương lai, người dùng đưa ra một yêu cầu mới có dấ
 ### BR-033 `[CONFIRMED]` Tương thích Ngược và Quy chuẩn Metadata cho Phân loại Đa cột
 * Trong cơ sở dữ liệu hiện tại, các câu hỏi phân loại đa cột thuộc môn Triết học Mác – Lênin được lưu với `questionType = 'MATCHING'`.
 * Khi hệ thống phân tích câu hỏi:
-  - Nếu `metadata.pairs` có các khóa `left` tạo thành $N \ge 2$ nhóm danh mục rõ rệt và các `right` tương ứng là các thẻ: Hệ thống tự động kích hoạt chế độ giao diện `MULTI_COLUMN_DRAG_DROP`.
+  - Nếu `metadata.pairs` có các khóa `left` tạo thành $N \ge 2$ nhóm danh mục rõ rệt và có ít nhất 1 nhóm chứa $\ge 2$ thẻ `right` (hoặc `metadata.matchingMode === 'MULTI_COLUMN_DRAG_DROP'`): Hệ thống kích hoạt chế độ giao diện `MULTI_COLUMN_DRAG_DROP`.
   - Các câu hỏi sắp xếp thứ tự từ ngữ đơn hàng (môn Ngoại ngữ chuyên ngành / Anh văn 3) vẫn giữ nguyên layout một hàng tuyến tính của `MATCHING`, không bị ảnh hưởng.
+
+### BR-034 `[CONFIRMED]` Quy chuẩn Nghiệp vụ Kéo thả 1-1 (`INLINE_DRAG_DROP` & `ONE_TO_ONE_MATCHING`)
+* Cả 2 dạng `INLINE_DRAG_DROP` (Mục 3.7) và `ONE_TO_ONE_MATCHING` (Mục 3.8) đều là biến thể ràng buộc **1-1** (mỗi ô thả nhận tối đa **1 thẻ**):
+  1. Kho thẻ luôn nằm ở trên toàn bộ khung chứa các hàng/câu.
+  2. Thả thẻ mới vào ô đã có thẻ sẽ tự động trả thẻ cũ về kho thẻ; hỗ trợ thay đổi phương án tự do trước khi chốt.
+  3. **Bắt buộc có nút "Xác nhận"**: Không tự động chấm khi thả thẻ cuối cùng.
+  4. **Phản hồi 2 tầng sạch**: Tầng 1 tô xanh/đỏ trực tiếp trên các thẻ học viên đã kéo; Tầng 2 chỉ hiển thị khung đối chiếu chuẩn bên dưới khi học viên làm sai.
+
+### BR-035 `[CONFIRMED]` Quy chuẩn Metadata Phân biệt 3 Biến thể Kéo thả trong `MATCHING`
+* Để bảo đảm tương thích ngược tuyệt đối với database và không cần phá vỡ enum `QuestionType`, trường `metadata.matchingMode` (kết hợp cấu trúc `metadata.pairs`) định danh rõ ràng 3 biến thể:
+  1. `metadata.matchingMode === 'INLINE_DRAG_DROP'`: Kéo thả 1-1 vào khoảng trống inline trong từng câu văn (mỗi `pair.left` chứa ký hiệu đánh dấu chỗ trống `___`).
+  2. `metadata.matchingMode === 'ONE_TO_ONE_MATCHING'` (hoặc mặc định khi `metadata.pairs` có $N \ge 2$ vế trái duy nhất và **mỗi vế trái chỉ tương ứng đúng 1 vế phải**): Kéo thả ghép cặp 1-1 hàng ngang (vế trái bên trái, ô thả ngang hàng bên phải).
+  3. `metadata.matchingMode === 'MULTI_COLUMN_DRAG_DROP'` (hoặc khi có ít nhất 1 vế trái tương ứng $\ge 2$ thẻ vế phải): Kéo thả phân loại đa cột (nhiều thẻ vào 1 cột).
+  4. Không có `metadata.pairs`: Giữ nguyên `MATCHING` sắp xếp từ thành câu (Tiếng Anh 3).
 
 ---
 *Tài liệu được thiết lập để bảo vệ tính toàn vẹn và chất lượng đào tạo cao nhất của Hệ thống Ôn tập Trực tuyến.*

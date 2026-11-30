@@ -470,19 +470,17 @@ export class QuizService {
           continue;
         }
 
-        // 2. Chấm điểm MATCHING (Sắp xếp từ / Kéo thả phân loại)
+        // 2. Chấm điểm MATCHING (Sắp xếp từ / Kéo thả phân loại đa cột / Kéo thả 1-1)
         if (realQ.questionType === 'MATCHING') {
           const pairs = (realQ.metadata as any)?.pairs;
-          const isMultiColumn =
-            pairs &&
-            Array.isArray(pairs) &&
-            new Set(pairs.map((p: any) => p.left).filter(Boolean)).size >= 2;
+          const matchingSubType = this.resolveMatchingSubType(realQ.metadata);
+          const isPairBased = matchingSubType !== 'MATCHING';
 
           let isCorrect = false;
           let userText = '';
           let correctText = (realQ.options[0]?.text || '').trim();
 
-          if (isMultiColumn) {
+          if (isPairBased && Array.isArray(pairs)) {
             userText = typeof rawClientVal === 'string'
               ? rawClientVal.trim()
               : Array.isArray(rawClientVal)
@@ -526,7 +524,7 @@ export class QuizService {
 
           answerRecords.push({
             questionId: sq.id,
-            questionType: isMultiColumn ? 'MULTI_COLUMN_DRAG_DROP' : realQ.questionType,
+            questionType: matchingSubType,
             selectedOptionId: null,
             selectedOptionIds: userText ? [userText] : [],
             selectedKey: userText || null,
@@ -1080,15 +1078,15 @@ export class QuizService {
       };
     }
 
-    // 2. Live Check cho MATCHING (Kéo thả / Sắp xếp từ / Phân loại đa cột)
+    // 2. Live Check cho MATCHING (Sắp xếp từ / Phân loại đa cột / Kéo thả 1-1)
     if (question.questionType === 'MATCHING') {
       const userText = (selectedKeyOrOptionId || '').trim();
       const pairs = (question.metadata as any)?.pairs;
+      const matchingSubType = this.resolveMatchingSubType(question.metadata);
       let isMatched = false;
       let correctText = (question.options[0]?.text || '').trim();
 
-      if (pairs && Array.isArray(pairs) && new Set(pairs.map((p: any) => p.left).filter(Boolean)).size >= 2) {
-        // Phân loại đa cột / đa khung (Triết học Mác - Lênin)
+      if (matchingSubType !== 'MATCHING' && Array.isArray(pairs)) {
         const gradeRes = this.gradeMultiColumnMatching(userText, pairs);
         isMatched = gradeRes.isMatched;
 
@@ -1102,7 +1100,7 @@ export class QuizService {
 
         return {
           questionId: question.id,
-          questionType: 'MULTI_COLUMN_DRAG_DROP',
+          questionType: matchingSubType,
           selectedKey: userText,
           isCorrect: isMatched,
           correctKey: correctText,
@@ -1390,6 +1388,38 @@ export class QuizService {
       message: 'Đã xóa toàn bộ lịch sử làm bài thành công',
       deletedCount: result.count,
     };
+  }
+
+  // =========================================================================
+  // HELPER: Xác định biến thể kéo thả (BR-035)
+  // =========================================================================
+  private resolveMatchingSubType(
+    metadata: any,
+  ): 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MULTI_COLUMN_DRAG_DROP' | 'MATCHING' {
+    const pairs = metadata?.pairs;
+    if (!pairs || !Array.isArray(pairs) || pairs.length === 0) {
+      return 'MATCHING';
+    }
+    const mode = metadata?.matchingMode;
+    if (
+      mode === 'INLINE_DRAG_DROP' ||
+      mode === 'ONE_TO_ONE_MATCHING' ||
+      mode === 'MULTI_COLUMN_DRAG_DROP'
+    ) {
+      return mode;
+    }
+    const leftCounts = new Map<string, number>();
+    for (const p of pairs) {
+      if (p?.left) {
+        const key = String(p.left).trim();
+        leftCounts.set(key, (leftCounts.get(key) || 0) + 1);
+      }
+    }
+    if (leftCounts.size < 2) {
+      return 'MATCHING';
+    }
+    const hasMultiCardBucket = Array.from(leftCounts.values()).some((cnt) => cnt >= 2);
+    return hasMultiCardBucket ? 'MULTI_COLUMN_DRAG_DROP' : 'ONE_TO_ONE_MATCHING';
   }
 
   // =========================================================================
