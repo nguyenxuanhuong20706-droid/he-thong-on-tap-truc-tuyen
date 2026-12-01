@@ -673,26 +673,159 @@ function MainApp() {
               </div>
             </div>
 
-            {/* Questions List: Số thứ tự hiển thị luôn liên tục 1..N (displayNumber = index + 1) */}
-            <div className="space-y-6">
-              {displayedQuestions.map((q, index) => {
-                const reviewItem = quizResult?.review.find(
-                  (r) => r.questionId === q.id,
-                );
+            {/* Questions List: Hỗ trợ hiển thị phân tầng Phần 1..6 -> Khung Ảnh/Đoạn văn -> Câu hỏi độc lập (chỉ kích hoạt cho môn có metadata.sectionIndex) */}
+            {(() => {
+              const hasSections = displayedQuestions.some((q) => Boolean(q.metadata?.sectionIndex));
+              if (!hasSections) {
                 return (
-                  <QuestionCard
-                    key={q.id}
-                    question={q}
-                    displayNumber={q.displayNumber || (index + 1)}
-                    selectedKey={userAnswers[q.id] || null}
-                    onSelectOption={handleSelectOption}
-                    onAnswerText={handleAnswerText}
-                    review={reviewItem || (liveChecks[q.id] as any)}
-                    isSubmitted={isReviewMode}
-                  />
+                  <div className="space-y-6">
+                    {displayedQuestions.map((q, index) => {
+                      const reviewItem = quizResult?.review.find(
+                        (r) => r.questionId === q.id,
+                      );
+                      return (
+                        <QuestionCard
+                          key={q.id}
+                          question={q}
+                          displayNumber={q.displayNumber || (index + 1)}
+                          selectedKey={userAnswers[q.id] || null}
+                          onSelectOption={handleSelectOption}
+                          onAnswerText={handleAnswerText}
+                          review={reviewItem || (liveChecks[q.id] as any)}
+                          isSubmitted={isReviewMode}
+                        />
+                      );
+                    })}
+                  </div>
                 );
-              })}
-            </div>
+              }
+
+              // Gom theo Phần 1..6 (sectionIndex), bên trong mỗi Phần gom theo mediaGroupId
+              const sections: Array<{
+                sectionIndex: number;
+                sectionTitle: string;
+                blocks: Array<{
+                  blockKey: string;
+                  subSectionTitle?: string;
+                  sharedImage?: string;
+                  sharedPassage?: string;
+                  questions: Array<{ q: any; globalIndex: number }>;
+                }>;
+              }> = [];
+
+              displayedQuestions.forEach((q, idx) => {
+                const secIdx = q.metadata?.sectionIndex || 1;
+                const secTitle = q.metadata?.sectionTitle || `Phần ${secIdx}`;
+                let sec = sections.find((s) => s.sectionIndex === secIdx);
+                if (!sec) {
+                  sec = { sectionIndex: secIdx, sectionTitle: secTitle, blocks: [] };
+                  sections.push(sec);
+                }
+                const mgId = q.metadata?.mediaGroupId || `single_${q.id}`;
+                let blk = sec.blocks.find((b) => b.blockKey === mgId);
+                if (!blk) {
+                  blk = {
+                    blockKey: mgId,
+                    subSectionTitle: q.metadata?.subSectionTitle || undefined,
+                    sharedImage: q.metadata?.sharedImage || undefined,
+                    sharedPassage: q.metadata?.sharedPassage || undefined,
+                    questions: [],
+                  };
+                  sec.blocks.push(blk);
+                }
+                blk.questions.push({ q, globalIndex: idx });
+              });
+
+              const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+
+              return (
+                <div className="space-y-8">
+                  {sections.map((sec) => (
+                    <div
+                      key={sec.sectionIndex}
+                      className="bg-white rounded-3xl p-5 sm:p-7 border-2 border-purple-100 shadow-[0_4px_24px_-4px_rgba(124,58,237,0.08)] space-y-5"
+                    >
+                      {/* Tiêu đề Khung Lớn (Phần 1..6) */}
+                      <div className="flex items-start gap-3 pb-3.5 border-b border-purple-100">
+                        <span className="inline-flex items-center justify-center px-3 py-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-extrabold shrink-0 shadow-xs">
+                          Phần {sec.sectionIndex}
+                        </span>
+                        <h3 className="text-slate-900 font-bold text-sm sm:text-base leading-snug text-left">
+                          {sec.sectionTitle}
+                        </h3>
+                      </div>
+
+                      {/* Các Khung Con (theo từng Ảnh / Đoạn văn / Tiểu mục) */}
+                      <div className="space-y-5">
+                        {sec.blocks.map((blk) => {
+                          const hasSharedMedia = Boolean(blk.sharedImage || blk.sharedPassage || blk.subSectionTitle);
+                          const imgSrc = blk.sharedImage
+                            ? blk.sharedImage.startsWith('http')
+                              ? blk.sharedImage
+                              : `${baseUrl}/${blk.sharedImage.replace(/^\//, '')}`
+                            : null;
+
+                          return (
+                            <div
+                              key={blk.blockKey}
+                              className={
+                                hasSharedMedia
+                                  ? 'rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4 sm:p-5 space-y-4'
+                                  : 'space-y-4'
+                              }
+                            >
+                              {blk.subSectionTitle && (
+                                <div className="text-xs font-bold uppercase tracking-wider text-purple-700 bg-purple-50 border border-purple-200/80 inline-block px-3 py-1 rounded-full">
+                                  {blk.subSectionTitle}
+                                </div>
+                              )}
+
+                              {imgSrc && (
+                                <div className="text-center">
+                                  <img
+                                    src={imgSrc}
+                                    alt="Hình minh họa đề bài"
+                                    className="max-h-[420px] max-w-full rounded-2xl mx-auto border border-purple-100 shadow-sm object-contain bg-white p-1.5"
+                                    loading="lazy"
+                                  />
+                                </div>
+                              )}
+
+                              {blk.sharedPassage && (
+                                <div className="p-4 rounded-2xl bg-white border border-slate-200 text-slate-700 font-normal text-sm leading-relaxed whitespace-pre-line text-left">
+                                  {blk.sharedPassage}
+                                </div>
+                              )}
+
+                              {/* Các câu hỏi con trả lời & chấm điểm ĐỘC LẬP */}
+                              <div className="space-y-4">
+                                {blk.questions.map(({ q, globalIndex }) => {
+                                  const reviewItem = quizResult?.review.find(
+                                    (r) => r.questionId === q.id,
+                                  );
+                                  return (
+                                    <QuestionCard
+                                      key={q.id}
+                                      question={q}
+                                      displayNumber={q.displayNumber || (globalIndex + 1)}
+                                      selectedKey={userAnswers[q.id] || null}
+                                      onSelectOption={handleSelectOption}
+                                      onAnswerText={handleAnswerText}
+                                      review={reviewItem || (liveChecks[q.id] as any)}
+                                      isSubmitted={isReviewMode}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Bottom Submit Button */}
             {!isReviewMode && (

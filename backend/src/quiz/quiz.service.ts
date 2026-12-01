@@ -134,12 +134,25 @@ export class QuizService {
       }
 
       // Xáo trộn bằng QuizRandomizer Engine (Không hardcode bất kỳ ID hay slug nào)
-      const randomized = QuizRandomizer.randomizeQuiz(
+      const keepQuestionOrder = questions.some(
+        (q) => Boolean((q.metadata as any)?.keepOrder || (q.metadata as any)?.sectionIndex),
+      );
+      let randomized = QuizRandomizer.randomizeQuiz(
         questions,
         (q) => q.options,
         (q) => q.shuffleOptions,
         dto.questionCount,
       );
+      if (keepQuestionOrder) {
+        // Riêng môn có cấu trúc phân Phần 1..6 (NNCN Nghệ thuật): giữ nguyên trình tự câu hỏi gốc 1..N (vẫn xáo trộn phương án A/B/C bên trong mỗi câu)
+        const sortedQuestions = [...randomized.questions].sort(
+          (a, b) => (a.question.questionNumber || 0) - (b.question.questionNumber || 0),
+        );
+        sortedQuestions.forEach((rq, idx) => {
+          rq.displayNumber = idx + 1;
+        });
+        randomized = { ...randomized, questions: sortedQuestions };
+      }
 
       // Xây dựng snapshot lưu trữ an toàn (KHÔNG LỘ isCorrect)
       const snapshot: AttemptSnapshot = {
