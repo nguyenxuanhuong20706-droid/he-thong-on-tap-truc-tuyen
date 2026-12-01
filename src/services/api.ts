@@ -103,7 +103,7 @@ export interface QuizQuestion {
   displayNumber?: number;
   questionNumber: number;
   content: string;
-  questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANKS' | 'MATCHING' | 'TRUE_FALSE_GROUP' | 'DRAG_DROP' | 'MULTI_COLUMN_DRAG_DROP' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING';
+  questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANKS' | 'MATCHING' | 'TRUE_FALSE_GROUP' | 'DRAG_DROP' | 'MULTI_COLUMN_DRAG_DROP' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MEDIA_GROUP';
   explanation?: string;
   correctKey?: string | null;
   metadata?: any;
@@ -137,7 +137,7 @@ export interface QuizReviewItem {
   questionId: string;
   displayNumber?: number;
   questionContent: string;
-  questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANKS' | 'MATCHING' | 'TRUE_FALSE_GROUP' | 'DRAG_DROP' | 'MULTI_COLUMN_DRAG_DROP' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING';
+  questionType?: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'FILL_BLANKS' | 'MATCHING' | 'TRUE_FALSE_GROUP' | 'DRAG_DROP' | 'MULTI_COLUMN_DRAG_DROP' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MEDIA_GROUP';
   selectedKey: string | null;
   selectedOptionIds?: string[];
   textAnswer?: string | null;

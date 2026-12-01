@@ -88,13 +88,32 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     return hasMultiCardBucket ? 'MULTI_COLUMN_DRAG_DROP' : 'ONE_TO_ONE_MATCHING';
   }, [multiColumnData, qType, question.metadata, review?.metadata]);
 
-  const isInlineDragDrop = dragDropMode === 'INLINE_DRAG_DROP';
-  const isOneToOneMatching = dragDropMode === 'ONE_TO_ONE_MATCHING';
-  const isMultiColumn = dragDropMode === 'MULTI_COLUMN_DRAG_DROP';
-  const isAnyPairDragDrop = dragDropMode !== 'NONE';
-  const isFillBlank = qType === 'FILL_BLANKS';
-  const isMatching = (qType === 'MATCHING' || qType === 'DRAG_DROP') && !isAnyPairDragDrop;
-  const isTrueFalse = qType === 'TRUE_FALSE_GROUP';
+  const mediaGroupSubQuestions: Array<{
+    id: string;
+    prompt: string;
+    type: 'SINGLE_CHOICE' | 'FILL_BLANKS';
+    options?: Array<{ key: string; text: string; isCorrect?: boolean }>;
+    acceptedAnswers?: string[];
+  }> = React.useMemo(() => {
+    const subs = question.metadata?.subQuestions || review?.metadata?.subQuestions;
+    if (
+      (qType === 'MEDIA_GROUP' || question.metadata?.matchingMode === 'MEDIA_GROUP' || review?.metadata?.matchingMode === 'MEDIA_GROUP') &&
+      Array.isArray(subs) &&
+      subs.length > 0
+    ) {
+      return subs;
+    }
+    return [];
+  }, [qType, question.metadata, review?.metadata]);
+
+  const isMediaGroup = mediaGroupSubQuestions.length > 0;
+  const isInlineDragDrop = !isMediaGroup && dragDropMode === 'INLINE_DRAG_DROP';
+  const isOneToOneMatching = !isMediaGroup && dragDropMode === 'ONE_TO_ONE_MATCHING';
+  const isMultiColumn = !isMediaGroup && dragDropMode === 'MULTI_COLUMN_DRAG_DROP';
+  const isAnyPairDragDrop = !isMediaGroup && dragDropMode !== 'NONE';
+  const isFillBlank = !isMediaGroup && qType === 'FILL_BLANKS';
+  const isMatching = !isMediaGroup && (qType === 'MATCHING' || qType === 'DRAG_DROP') && !isAnyPairDragDrop;
+  const isTrueFalse = !isMediaGroup && qType === 'TRUE_FALSE_GROUP';
 
   // State evaluation (either from final submission or live verification)
   const hasEvaluated = Boolean(isSubmitted || (review && review.isCorrect !== undefined));
@@ -198,6 +217,32 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [columnAssignments, setColumnAssignments] = useState<Record<string, string[]>>(parseAssignments);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
   const [selectedPoolToken, setSelectedPoolToken] = useState<string | null>(null);
+
+  // State cho MEDIA_GROUP (Chùm câu hỏi phụ chung 1 Ảnh/Đoạn văn)
+  const parseMediaGroupAnswers = (): Record<string, string> => {
+    const rawSrc = selectedKey || review?.selectedKey || review?.textAnswer;
+    if (!rawSrc) return {};
+    const rawStr = Array.isArray(rawSrc) ? rawSrc[0] || '' : String(rawSrc);
+    if (rawStr.trim().startsWith('{')) {
+      try {
+        return JSON.parse(rawStr.trim());
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  };
+
+  const [mediaGroupAnswers, setMediaGroupAnswers] = useState<Record<string, string>>(parseMediaGroupAnswers);
+
+  useEffect(() => {
+    setMediaGroupAnswers(parseMediaGroupAnswers());
+  }, [selectedKey, review?.selectedKey, review?.textAnswer, question.id]);
+
+  const handleConfirmMediaGroup = () => {
+    if (hasEvaluated || !isMediaGroup) return;
+    onAnswerText && onAnswerText(question.id, JSON.stringify(mediaGroupAnswers));
+  };
 
   useEffect(() => {
     setColumnAssignments(parseAssignments());
@@ -430,6 +475,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           {isOneToOneMatching && (
             <span className="inline-block bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
               Ghép cặp tương ứng (1-1)
+            </span>
+          )}
+
+          {isMediaGroup && (
+            <span className="inline-block bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+              Chùm {mediaGroupSubQuestions.length} câu hỏi phụ
             </span>
           )}
         </div>
@@ -1321,9 +1372,159 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       )}
 
       {/* ========================================================================= */}
+      {/* DẠNG 3.9: MEDIA_GROUP (Chùm câu hỏi phụ chung 1 Hình ảnh / Đoạn văn) */}
+      {/* ========================================================================= */}
+      {isMediaGroup && (
+        <div className="space-y-4">
+          {mediaGroupSubQuestions.map((sq, sqIdx) => {
+            const uAns = mediaGroupAnswers[sq.id] || '';
+            const subRes = (review as any)?.subResults?.[sq.id];
+            const normalizeLocal = (s: string) =>
+              (s || '').normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/[.,?!]/g, '').replace(/\s+/g, ' ').trim();
+
+            let sqCorrect = false;
+            let sqCorrectAnswer = '';
+            let sqCorrectKey = '';
+
+            if (hasEvaluated) {
+              if (subRes) {
+                sqCorrect = Boolean(subRes.isCorrect);
+                sqCorrectAnswer = subRes.correctAnswer || '';
+                sqCorrectKey = subRes.correctKey || '';
+              } else if (sq.type === 'SINGLE_CHOICE' && sq.options) {
+                const cOpt = sq.options.find((o) => o.isCorrect);
+                sqCorrectKey = cOpt?.key || '';
+                sqCorrectAnswer = cOpt?.text || '';
+                sqCorrect = Boolean(uAns) && (uAns.toUpperCase() === sqCorrectKey.toUpperCase() || normalizeLocal(uAns) === normalizeLocal(sqCorrectAnswer));
+              } else if (sq.acceptedAnswers) {
+                sqCorrectAnswer = sq.acceptedAnswers[0] || '';
+                sqCorrect = Boolean(uAns) && sq.acceptedAnswers.some((a) => normalizeLocal(a) === normalizeLocal(uAns));
+              }
+            }
+
+            return (
+              <div
+                key={sq.id}
+                className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-bold text-slate-900 leading-relaxed">
+                    <span className="inline-block mr-2 px-2 py-0.5 rounded-lg bg-purple-100 text-purple-700 text-xs font-bold">
+                      {sqIdx + 1}
+                    </span>
+                    {sq.prompt}
+                  </div>
+                  {hasEvaluated && sq.type === 'FILL_BLANKS' && !sqCorrect && sqCorrectAnswer && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      Đáp án đúng: <strong className="underline ml-0.5">{sqCorrectAnswer}</strong>
+                    </span>
+                  )}
+                </div>
+
+                {sq.type === 'SINGLE_CHOICE' && sq.options ? (
+                  <div className="space-y-2">
+                    {sq.options.map((opt) => {
+                      const isSel = uAns === opt.key || uAns === opt.text;
+                      const isOptRight = hasEvaluated && (opt.isCorrect || opt.key === sqCorrectKey || opt.text === sqCorrectAnswer);
+                      let cls = 'border-slate-200 bg-white text-slate-700 hover:border-purple-400 cursor-pointer';
+                      let badgeCls = 'bg-slate-100 text-slate-600';
+                      if (hasEvaluated) {
+                        if (isSel && isOptRight) {
+                          cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold cursor-default';
+                          badgeCls = 'bg-emerald-600 text-white';
+                        } else if (isSel && !isOptRight) {
+                          cls = 'border-rose-400 bg-rose-50 text-rose-950 font-semibold cursor-default';
+                          badgeCls = 'bg-rose-600 text-white';
+                        } else if (isOptRight) {
+                          cls = 'border-emerald-500 bg-emerald-50/60 text-emerald-950 font-semibold cursor-default';
+                          badgeCls = 'bg-emerald-600 text-white';
+                        } else {
+                          cls = 'border-slate-100 bg-slate-50/50 text-slate-400 opacity-60 cursor-default';
+                        }
+                      } else if (isSel) {
+                        cls = 'border-purple-600 bg-purple-50/70 text-purple-950 font-semibold ring-2 ring-purple-600/20 cursor-pointer';
+                        badgeCls = 'bg-purple-600 text-white';
+                      }
+
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          disabled={hasEvaluated}
+                          onClick={() => {
+                            if (hasEvaluated) return;
+                            setMediaGroupAnswers((prev) => ({ ...prev, [sq.id]: opt.key }));
+                          }}
+                          className={`w-full text-left p-3 rounded-xl border transition-all flex items-center gap-3 ${cls}`}
+                        >
+                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${badgeCls}`}>
+                            {opt.key}
+                          </span>
+                          <span className="text-xs sm:text-sm flex-1">{opt.text}</span>
+                          {hasEvaluated && isOptRight && !isSel && (
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full shrink-0">
+                              Đáp án đúng
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    disabled={hasEvaluated}
+                    value={uAns}
+                    onChange={(e) => setMediaGroupAnswers((prev) => ({ ...prev, [sq.id]: e.target.value }))}
+                    placeholder="Nhập câu trả lời..."
+                    className={`w-full px-4 py-2.5 rounded-xl border text-sm transition-all focus:outline-none ${
+                      hasEvaluated
+                        ? sqCorrect
+                          ? 'border-emerald-500 bg-emerald-50/60 text-emerald-950 font-semibold'
+                          : 'border-rose-400 bg-rose-50/60 text-rose-950 font-semibold'
+                        : 'border-slate-300 bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 text-slate-800'
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-slate-500 italic">
+              {hasEvaluated
+                ? isCorrectResult
+                  ? 'Hoàn thành chính xác toàn bộ các câu phụ!'
+                  : 'Có câu phụ chưa chính xác. Xem chi tiết từng câu phía trên.'
+                : '* Chọn/nhập đáp án cho tất cả các câu phụ phía trên rồi bấm Xác nhận.'}
+            </span>
+            {!hasEvaluated ? (
+              <button
+                type="button"
+                onClick={handleConfirmMediaGroup}
+                className="px-6 py-2.5 rounded-2xl font-bold text-sm bg-purple-600 hover:bg-purple-700 active:scale-95 text-white shadow-sm shadow-purple-600/20 cursor-pointer transition-all flex items-center justify-center select-none"
+              >
+                Xác nhận
+              </button>
+            ) : (
+              <div
+                className={`px-6 py-2 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center cursor-default select-none ${
+                  isCorrectResult
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/20'
+                    : 'bg-rose-600 text-white shadow-rose-600/20'
+                }`}
+              >
+                {isCorrectResult ? 'Đúng' : 'Sai'}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* DẠNG 4: SINGLE_CHOICE / MULTIPLE_CHOICE (Hình 1 & 2) */}
       {/* ========================================================================= */}
-      {!isFillBlank && !isMatching && !isAnyPairDragDrop && !isTrueFalse && (
+      {!isFillBlank && !isMatching && !isAnyPairDragDrop && !isTrueFalse && !isMediaGroup && (
         <div className="space-y-3">
           {question.options.map((option) => {
             const displayLetter = option.displayKey || option.key;

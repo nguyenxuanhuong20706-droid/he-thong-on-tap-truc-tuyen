@@ -2,8 +2,8 @@
 ## (QUIZ BUSINESS RULES & SPECIFICATION)
 
 * **Mã tài liệu:** `DOC-BR-001`
-* **Phiên bản:** `1.2.0`
-* **Ngày cập nhật:** `30/11/2026`
+* **Phiên bản:** `1.3.0`
+* **Ngày cập nhật:** `01/12/2026`
 * **Trạng thái:** `BUSINESS SPECIFICATION — CHƯA TRIỂN KHAI` (Single Source of Truth)
 * **Đối tượng áp dụng:** Kỹ sư phần mềm, AI Assistant (Antigravity), Chuyên viên kiểm thử (QA/QC), Chuyên viên nhập liệu.
 
@@ -29,6 +29,7 @@ Tất cả các điều khoản trong tài liệu này được gắn nhãn minh
    * 3.6. [Dạng 6: MULTI_COLUMN_DRAG_DROP (Kéo thả phân loại đa cột / đa khung)](#36-dạng-6-multi_column_drag_drop-kéo-thả-phân-loại-đa-cột--đa-khung)
    * 3.7. [Dạng 7: INLINE_DRAG_DROP (Kéo thả 1-1 vào khoảng trống trong câu)](#37-dạng-7-inline_drag_drop-kéo-thả-1-1-vào-khoảng-trống-trong-câu)
    * 3.8. [Dạng 8: ONE_TO_ONE_MATCHING (Kéo thả ghép cặp 1-1 hàng ngang)](#38-dạng-8-one_to_one_matching-kéo-thả-ghép-cặp-1-1-hàng-ngang)
+   * 3.9. [Dạng 9: MEDIA_GROUP (Chùm câu hỏi phụ chung 1 Hình ảnh / Đoạn văn)](#39-dạng-9-media_group-chùm-câu-hỏi-phụ-chung-1-hình-ảnh--đoạn-văn)
 4. [Đặc tả Đề bài Đọc hiểu (PASSAGE)](#4-đặc-tả-đề-bài-đọc-hiểu-passage)
 5. [Nguyên tắc Xáo trộn & Bảo toàn Đáp án (Anti-tamper Shuffling)](#5-nguyên-tắc-xáo-trộn--bảo-toàn-đáp-án-anti-tamper-shuffling)
 6. [Phân định Trách nhiệm Backend & Frontend](#6-phân-định-trách-nhiệm-backend--frontend)
@@ -269,6 +270,21 @@ Hỗ trợ 2 biến thể nghiệp vụ:
 * **Quy tắc Xem lại bài làm & Làm lại câu sai (áp dụng cho cả 3.7 và 3.8) `[CONFIRMED]`:**
   * **Xem lại (Review Mode):** Giữ nguyên Tầng 1 (xanh/đỏ) ở trạng thái Read-only + hiện Tầng 2 nếu sai.
   * **Làm lại câu sai (Retry Mode):** Clean Slate — trả toàn bộ thẻ về kho phía trên, làm trống tất cả các ô thả, ẩn Tầng 2, mở khóa nút "Xác nhận".
+
+---
+
+### 3.9. Dạng 9: `MEDIA_GROUP` (Chùm câu hỏi phụ chung 1 Hình ảnh / Đoạn văn)
+
+* **Đặc điểm:**
+  * Áp dụng khi **1 Hình ảnh** (ví dụ bìa tạp chí có đánh số `1, 2, 3`) hoặc **1 Đoạn văn / Email / Hội thoại** đóng vai trò là **đề bài chính** dùng chung cho $K$ câu hỏi phụ ($K \ge 2$) bên dưới (mỗi câu phụ có thể là trắc nghiệm đơn `SINGLE_CHOICE` hoặc điền từ `FILL_BLANKS`).
+* **Quy tắc trình bày & Bảo toàn khối `[CONFIRMED]`:**
+  1. Toàn bộ chùm (1 Hình ảnh / 1 Đoạn văn chính + toàn bộ $K$ câu hỏi phụ) được đặt gọn trong **1 khung bo tròn to duy nhất**, tuyệt đối không lặp lại ảnh hay tách rời các câu phụ thành nhiều câu độc lập.
+  2. Khi xáo trộn đề thi (BR-006), toàn bộ chùm di chuyển cùng nhau như **1 đơn vị câu hỏi chính duy nhất**.
+* **Quy tắc tương tác & Chấm điểm `[CONFIRMED]`:**
+  1. Học viên chọn/nhập đáp án độc lập cho từng câu hỏi phụ bên dưới ảnh/đoạn văn, có thể sửa đổi trước khi chốt.
+  2. Bấm nút **"Xác nhận"** để gửi chấm ngay toàn bộ chùm (tuân thủ BR-001).
+  3. **Chấm nhị phân BR-002:** Đúng 100% tất cả $K$ câu phụ $\longrightarrow \mathbf{CORRECT}$; sai hoặc bỏ trống từ 1 câu phụ trở lên $\longrightarrow \mathbf{INCORRECT}$.
+  4. **Phản hồi chi tiết từng câu phụ:** Khóa tương tác toàn bộ chùm; từng câu phụ hiển thị màu xanh lá (nếu đúng) hoặc màu đỏ kèm đáp án chuẩn của riêng câu phụ đó (nếu sai).
 
 ---
 
@@ -560,6 +576,7 @@ Bất kỳ thay đổi nào liên quan đến logic thi cử, xáo trộn hoặc
 | **TC-25** | MULTI_COLUMN_DRAG_DROP phân loại đa cột và đối chiếu chuẩn | Câu hỏi phân loại vào 2 cột. Kéo 4 thẻ vào 2 cột (3 thẻ đúng, 1 thẻ sai cột). | Bấm nút "Xác nhận". | Hệ thống khóa tương tác; 3 thẻ đúng viền xanh, 1 thẻ sai viền đỏ; hiển thị bảng đối chiếu chuẩn 2 cột bên dưới với các thẻ đúng vị trí; tính `INCORRECT`. | **CRITICAL** |
 | **TC-26** | INLINE_DRAG_DROP kéo thả 1-1 vào khoảng trống trong câu | Câu có 3 câu văn nhỏ xếp dọc, mỗi câu 1 khoảng trống và 3 thẻ trên kho. | Kéo thẻ vào từng ô trống (1 ô sai, 2 ô đúng), đổi phương án rồi bấm "Xác nhận". | Mỗi ô chỉ giữ tối đa 1 thẻ; sau khi bấm Xác nhận khóa tương tác; ô đúng xanh, ô sai đỏ; hiện khung đối chiếu 3 câu chuẩn bên dưới; tính `INCORRECT`. | **CRITICAL** |
 | **TC-27** | ONE_TO_ONE_MATCHING ghép cặp 1-1 hàng ngang | Câu có 4 hàng vế trái + 4 ô thả ngang hàng bên phải và 4 thẻ trên kho. | Kéo đúng 4 thẻ vào 4 ô bên phải và bấm "Xác nhận". | Mỗi ô chỉ nhận 1 thẻ; sau khi bấm Xác nhận khóa tương tác; cả 4 ô hiện xanh lá; KHÔNG hiện khung đối chiếu bên dưới; tính `CORRECT`. | **CRITICAL** |
+| **TC-28** | MEDIA_GROUP chùm câu phụ chung 1 ảnh/đoạn văn | 1 ảnh bìa tạp chí kèm 2 câu hỏi phụ trắc nghiệm bên dưới. | Chọn đáp án cho cả 2 câu phụ rồi bấm "Xác nhận". | Ảnh không bị lặp, 2 câu phụ không bị tách rời khi shuffle; khóa tương tác, tô xanh/đỏ riêng từng câu phụ, hiện đáp án đúng nếu sai. | **CRITICAL** |
 
 ---
 

@@ -480,7 +480,26 @@ export class QuizService {
           let userText = '';
           let correctText = (realQ.options[0]?.text || '').trim();
 
-          if (isPairBased && Array.isArray(pairs)) {
+          if (matchingSubType === 'MEDIA_GROUP' && Array.isArray((realQ.metadata as any)?.subQuestions)) {
+            const subQuestions = (realQ.metadata as any).subQuestions;
+            userText = typeof rawClientVal === 'string'
+              ? rawClientVal.trim()
+              : Array.isArray(rawClientVal) && rawClientVal.length > 0
+                ? String(rawClientVal[0]).trim()
+                : '';
+            const gradeRes = this.gradeMediaGroup(userText, subQuestions);
+            if (gradeRes.unanswered) {
+              unansweredCount++;
+            } else if (gradeRes.isMatched) {
+              isCorrect = true;
+              correctCount++;
+            } else {
+              wrongCount++;
+            }
+            correctText = subQuestions
+              .map((sqItem: any, idx: number) => `${idx + 1}) ${gradeRes.subResults[sqItem.id]?.correctAnswer || ''}`)
+              .join(' | ');
+          } else if (isPairBased && Array.isArray(pairs)) {
             userText = typeof rawClientVal === 'string'
               ? rawClientVal.trim()
               : Array.isArray(rawClientVal)
@@ -1086,7 +1105,23 @@ export class QuizService {
       let isMatched = false;
       let correctText = (question.options[0]?.text || '').trim();
 
-      if (matchingSubType !== 'MATCHING' && Array.isArray(pairs)) {
+      if (matchingSubType === 'MEDIA_GROUP' && Array.isArray((question.metadata as any)?.subQuestions)) {
+        const subQuestions = (question.metadata as any).subQuestions;
+        const gradeRes = this.gradeMediaGroup(userText, subQuestions);
+        correctText = subQuestions
+          .map((sqItem: any, idx: number) => `${idx + 1}) ${gradeRes.subResults[sqItem.id]?.correctAnswer || ''}`)
+          .join(' | ');
+
+        return {
+          questionId: question.id,
+          questionType: 'MEDIA_GROUP',
+          selectedKey: userText,
+          isCorrect: gradeRes.isMatched,
+          correctKey: correctText,
+          subResults: gradeRes.subResults,
+          explanation: question.explanation || `Đáp án chuẩn: ${correctText}`,
+        };
+      } else if (matchingSubType !== 'MATCHING' && Array.isArray(pairs)) {
         const gradeRes = this.gradeMultiColumnMatching(userText, pairs);
         isMatched = gradeRes.isMatched;
 
@@ -1391,11 +1426,14 @@ export class QuizService {
   }
 
   // =========================================================================
-  // HELPER: Xác định biến thể kéo thả (BR-035)
+  // HELPER: Xác định biến thể kéo thả / chùm câu hỏi (BR-035)
   // =========================================================================
   private resolveMatchingSubType(
     metadata: any,
-  ): 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MULTI_COLUMN_DRAG_DROP' | 'MATCHING' {
+  ): 'MEDIA_GROUP' | 'INLINE_DRAG_DROP' | 'ONE_TO_ONE_MATCHING' | 'MULTI_COLUMN_DRAG_DROP' | 'MATCHING' {
+    if (metadata?.matchingMode === 'MEDIA_GROUP' && Array.isArray(metadata?.subQuestions)) {
+      return 'MEDIA_GROUP';
+    }
     const pairs = metadata?.pairs;
     if (!pairs || !Array.isArray(pairs) || pairs.length === 0) {
       return 'MATCHING';
@@ -1420,6 +1458,74 @@ export class QuizService {
     }
     const hasMultiCardBucket = Array.from(leftCounts.values()).some((cnt) => cnt >= 2);
     return hasMultiCardBucket ? 'MULTI_COLUMN_DRAG_DROP' : 'ONE_TO_ONE_MATCHING';
+  }
+
+  // =========================================================================
+  // HELPER: Chấm điểm Chùm câu hỏi phụ chung 1 Ảnh/Đoạn văn (MEDIA_GROUP)
+  // =========================================================================
+  private gradeMediaGroup(
+    userAnswerRaw: any,
+    subQuestions: Array<{
+      id: string;
+      prompt: string;
+      type: 'SINGLE_CHOICE' | 'FILL_BLANKS';
+      options?: Array<{ key: string; text: string; isCorrect: boolean }>;
+      acceptedAnswers?: string[];
+    }>,
+  ): {
+    isMatched: boolean;
+    unanswered: boolean;
+    subResults: Record<string, { isCorrect: boolean; correctAnswer: string; correctKey?: string }>;
+  } {
+    const normalizeStr = (s: string) =>
+      (s || '')
+        .normalize('NFC')
+        .toLowerCase()
+        .replace(/[’`]/g, "'")
+        .replace(/[.,?!]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    let userMap: Record<string, string> = {};
+    if (typeof userAnswerRaw === 'string' && userAnswerRaw.trim().startsWith('{')) {
+      try {
+        userMap = JSON.parse(userAnswerRaw.trim());
+      } catch {
+        userMap = {};
+      }
+    } else if (userAnswerRaw && typeof userAnswerRaw === 'object' && !Array.isArray(userAnswerRaw)) {
+      userMap = userAnswerRaw;
+    }
+
+    const answeredKeys = Object.keys(userMap).filter((k) => String(userMap[k] || '').trim().length > 0);
+    const subResults: Record<string, { isCorrect: boolean; correctAnswer: string; correctKey?: string }> = {};
+    let allCorrect = true;
+
+    for (const sq of subQuestions) {
+      const uVal = String(userMap[sq.id] || '').trim();
+      if (sq.type === 'SINGLE_CHOICE' && Array.isArray(sq.options)) {
+        const correctOpt = sq.options.find((o) => o.isCorrect);
+        const correctKey = correctOpt?.key || '';
+        const correctText = correctOpt?.text || '';
+        const ok =
+          Boolean(uVal) &&
+          (uVal.toUpperCase() === correctKey.toUpperCase() ||
+            normalizeStr(uVal) === normalizeStr(correctText));
+        if (!ok) allCorrect = false;
+        subResults[sq.id] = { isCorrect: ok, correctAnswer: correctText, correctKey };
+      } else {
+        const accepted = sq.acceptedAnswers || [];
+        const ok = Boolean(uVal) && accepted.some((a) => normalizeStr(a) === normalizeStr(uVal));
+        if (!ok) allCorrect = false;
+        subResults[sq.id] = { isCorrect: ok, correctAnswer: accepted[0] || '' };
+      }
+    }
+
+    return {
+      isMatched: answeredKeys.length > 0 && allCorrect,
+      unanswered: answeredKeys.length === 0,
+      subResults,
+    };
   }
 
   // =========================================================================
