@@ -23,6 +23,7 @@ import {
   BookOpen,
   Sparkles,
   ShieldAlert,
+  Search,
 } from 'lucide-react';
 
 function MainApp() {
@@ -35,6 +36,7 @@ function MainApp() {
 
   // Subjects & Lessons State
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [subjectSearch, setSubjectSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<SubjectDetail | null>(null);
   const [selectedLesson, setSelectedLesson] = useState<LessonDetail | null>(null);
 
@@ -469,6 +471,21 @@ function MainApp() {
     return subjects.filter((s) => s.hasAccess);
   }, [subjects, user?.role]);
 
+  // Filter subjects by search query (Vietnamese diacritic-insensitive)
+  const filteredSubjects = useMemo(() => {
+    const q = subjectSearch.trim();
+    if (!q) return visibleSubjects;
+    const normalize = (str: string) =>
+      str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase();
+    const normQ = normalize(q);
+    return visibleSubjects.filter((s) => normalize(s.title).includes(normQ));
+  }, [visibleSubjects, subjectSearch]);
+
   // If Auth loading
   if (isAuthLoading) {
     return (
@@ -588,8 +605,23 @@ function MainApp() {
         {/* VIEW 1: SUBJECTS LIST */}
         {currentView === 'subjects' && (
           <div className="space-y-6 animate-fadeIn">
+            {visibleSubjects.length > 0 && (
+              <div className="w-full md:w-2/3 mx-auto">
+                <div className="flex items-center gap-3 bg-[#f0f2f5] hover:bg-[#e8ebf0] focus-within:bg-white focus-within:ring-2 focus-within:ring-purple-200 rounded-full px-5 py-3 transition-all border border-transparent focus-within:border-purple-200">
+                  <Search className="w-5 h-5 text-slate-500 shrink-0" />
+                  <input
+                    type="text"
+                    value={subjectSearch}
+                    onChange={(e) => setSubjectSearch(e.target.value)}
+                    placeholder="Tìm kiếm"
+                    className="w-full bg-transparent text-slate-700 placeholder-slate-500 text-sm sm:text-base outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visibleSubjects.map((sub) => (
+              {filteredSubjects.map((sub) => (
                 <SubjectCard
                   key={sub.id}
                   subject={sub}
@@ -602,6 +634,13 @@ function MainApp() {
               <div className="text-center py-16 bg-white rounded-3xl border border-purple-100 p-8">
                 <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                 <p className="font-bold text-slate-700">Chưa có môn học nào được mở khóa</p>
+              </div>
+            )}
+
+            {visibleSubjects.length > 0 && filteredSubjects.length === 0 && !isLoadingContent && (
+              <div className="text-center py-16 bg-white rounded-3xl border border-purple-100 p-8">
+                <Search className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <p className="font-bold text-slate-700">Không tìm thấy môn học phù hợp</p>
               </div>
             )}
           </div>
