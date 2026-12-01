@@ -5,4 +5,18 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   base: '/he-thong-on-tap-truc-tuyen/',
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://ontap-backend-cbuf.onrender.com',
+        changeOrigin: true,
+        secure: true,
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.removeHeader('origin');
+          });
+        },
+      },
+    },
+  },
 })

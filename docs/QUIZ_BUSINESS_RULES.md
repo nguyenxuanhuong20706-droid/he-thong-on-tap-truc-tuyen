@@ -696,6 +696,13 @@ Nếu trong tương lai, người dùng đưa ra một yêu cầu mới có dấ
   3. `metadata.matchingMode === 'MULTI_COLUMN_DRAG_DROP'` (hoặc khi có ít nhất 1 vế trái tương ứng $\ge 2$ thẻ vế phải): Kéo thả phân loại đa cột (nhiều thẻ vào 1 cột).
   4. Không có `metadata.pairs`: Giữ nguyên `MATCHING` sắp xếp từ thành câu (Tiếng Anh 3).
 
+### BR-036 `[CONFIRMED]` Nguyên tắc Giao diện Tối giản (Clean UI — Không Icon nhỏ & Không Ghi chú thừa)
+* Áp dụng bắt buộc cho toàn bộ thiết kế và nâng cấp giao diện Frontend về sau:
+  1. **KHÔNG thêm ghi chú nhỏ / dòng mô tả phụ thừa (helper text, subtitle trang trí)** gây rối mắt dưới tiêu đề, dưới nút, hoặc dưới chân trang (ví dụ: không ghi `"Bảo mật 1 tài khoản = 1 thiết bị..."`, không ghi `"• Bảo mật với NestJS & PostgreSQL"`).
+  2. **KHÔNG thêm icon nhỏ trang trí** đứng trước chữ trong menu Sidebar, các Tab, nút bấm, ô nhập liệu, bảng quản trị hay nhãn trạng thái — trừ khi người dùng yêu cầu đích danh (như Logo hệ thống chính hoặc kính lúp trong thanh tìm kiếm trang chủ).
+  3. **Ưu tiên chữ ngắn gọn, rõ ràng** thay cho các nút chỉ có icon khó hiểu (ví dụ trong bảng quản trị dùng chữ `Đăng xuất`, `Khóa`, `Xóa` thay vì icon).
+  4. **Tỷ lệ hiển thị gọn gàng (Compact Desktop Scale):** Giao diện desktop ở mức zoom trình duyệt 100% được căn tỷ lệ nhỏ gọn (~67–69%, `html { font-size: 11px }`) để tổng thể màn hình thoáng và vừa mắt ngay từ lần đăng nhập đầu tiên.
+
 ---
 *Tài liệu được thiết lập để bảo vệ tính toàn vẹn và chất lượng đào tạo cao nhất của Hệ thống Ôn tập Trực tuyến.*
 

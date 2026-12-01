@@ -127,9 +127,6 @@ export const AuthView: React.FC = () => {
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Hệ Thống Ôn Tập
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Bảo mật 1 tài khoản = 1 thiết bị tin cậy = 1 phiên đăng nhập
-          </p>
         </div>
 
         {/* Error Alert */}

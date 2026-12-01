@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Ôn tập môn học</title>
+  <script>
+    // GitHub Pages SPA fallback: redirect sub-routes back to index.html preserving path
+    (function () {
+      var l = window.location;
+      var base = '/he-thong-on-tap-truc-tuyen';
+      var path = l.pathname.indexOf(base) === 0 ? l.pathname.slice(base.length) : l.pathname;
+      l.replace(
+        l.protocol + '//' + l.host + base + '/?p=' + encodeURIComponent(path + l.search + l.hash)
+      );
+    })();
+  </script>
+</head>
+<body></body>
+</html>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Header } from './components/Header';
+import { Sidebar } from './components/Sidebar';
 import { SubjectCard } from './components/SubjectCard';
 import { LessonCard } from './components/LessonCard';
 import { QuestionCard } from './components/QuestionCard';
@@ -26,13 +27,36 @@ import {
   Search,
 } from 'lucide-react';
 
+const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const getInitialViewFromPath = (): 'subjects' | 'history' | 'admin' => {
+  if (typeof window === 'undefined') return 'subjects';
+  const subPath = window.location.pathname
+    .replace(new RegExp(`^${BASE_PATH}`), '')
+    .replace(/^\/+|\/+$/g, '');
+  if (subPath === 'lich-su-lam-bai') return 'history';
+  if (subPath === 'quan-tri') return 'admin';
+  return 'subjects';
+};
+
+const getPathForView = (
+  view: 'subjects' | 'lessons' | 'quiz' | 'history' | 'admin',
+  subjectSlug?: string,
+): string => {
+  if (view === 'history') return `${BASE_PATH}/lich-su-lam-bai`;
+  if (view === 'admin') return `${BASE_PATH}/quan-tri`;
+  if (view === 'lessons' && subjectSlug) return `${BASE_PATH}/mon-hoc/${subjectSlug}`;
+  if (view === 'quiz' && subjectSlug) return `${BASE_PATH}/mon-hoc/${subjectSlug}/lam-bai`;
+  return `${BASE_PATH}/mon-hoc`;
+};
+
 function MainApp() {
   const { user, isAuthenticated, isLoading: isAuthLoading, logout } = useAuth();
 
   // Navigation State
   const [currentView, setCurrentView] = useState<
     'subjects' | 'lessons' | 'quiz' | 'history' | 'admin'
-  >('subjects');
+  >(getInitialViewFromPath);
 
   // Subjects & Lessons State
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
@@ -52,12 +76,51 @@ function MainApp() {
   const [hasRetriedWrong, setHasRetriedWrong] = useState<boolean>(false);
 
   // Modals & UI States
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isResultOpen, setIsResultOpen] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoadingContent, setIsLoadingContent] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasCheckedResume, setHasCheckedResume] = useState(false);
+
+  // Đồng bộ URL phân trang con (/dang-nhap, /mon-hoc, /lich-su-lam-bai, /quan-tri)
+  useEffect(() => {
+    if (isAuthLoading) return;
+    if (!isAuthenticated) {
+      const loginPath = `${BASE_PATH}/dang-nhap`;
+      if (window.location.pathname !== loginPath) {
+        window.history.replaceState(null, '', loginPath);
+      }
+      return;
+    }
+    if (currentView === 'admin' && user?.role !== 'ADMIN') {
+      setCurrentView('subjects');
+      return;
+    }
+    const slug = selectedSubject?.slug || quizData?.subject?.slug;
+    const targetPath = getPathForView(currentView, slug);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ view: currentView }, '', targetPath);
+    }
+  }, [isAuthLoading, isAuthenticated, currentView, selectedSubject?.slug, quizData?.subject?.slug, user?.role]);
+
+  // Hỗ trợ nút Back / Forward trên trình duyệt
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextView = getInitialViewFromPath();
+      if (nextView === 'admin' && user?.role !== 'ADMIN') {
+        setCurrentView('subjects');
+        return;
+      }
+      if (nextView === 'subjects') {
+        setSelectedSubject(null);
+      }
+      setCurrentView(nextView);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user?.role]);
 
   // Load all subjects when user is authenticated
   const loadSubjects = async () => {
@@ -511,67 +574,90 @@ function MainApp() {
         </div>
       )}
 
-      {/* Main Header */}
+      {/* Top Navbar (Separated from content below) */}
       <Header
-        title={
-          currentView === 'subjects'
-            ? 'Danh Sách Môn Học'
-            : currentView === 'lessons'
-            ? (selectedSubject?.title || 'Danh Sách Bài Học')
-            : currentView === 'quiz'
-            ? (quizData?.lesson?.title || selectedLesson?.title || 'Làm Bài Thi')
-            : currentView === 'history'
-            ? 'Lịch Sử Làm Bài'
-            : undefined
-        }
-        subtitle={
-          currentView === 'quiz'
-            ? `Tổng cộng ${quizData?.totalQuestions || 0} câu hỏi — Chấm điểm trực tiếp trên hệ thống`
-            : undefined
-        }
-        showBack={currentView === 'lessons' || currentView === 'quiz'}
-        backText={currentView === 'quiz' ? 'Danh sách bài' : 'Danh sách môn'}
-        onBack={() => {
-          sessionStorage.removeItem('ontap_active_quiz');
-          if (currentView === 'quiz') {
-            if (selectedSubject) {
-              setCurrentView('lessons');
-            } else if (quizData?.subject?.slug) {
-              api.getSubject(quizData.subject.slug).then((subj) => {
-                setSelectedSubject(subj);
-                setCurrentView('lessons');
-              }).catch(() => {
-                setCurrentView('subjects');
-              });
-            } else {
-              setCurrentView('subjects');
-            }
-          } else if (currentView === 'lessons') {
-            setSelectedSubject(null);
-            setCurrentView('subjects');
-          }
-        }}
         user={user}
         onLogout={handleLogout}
-        currentView={currentView}
-        onNavigate={(view) => {
-          sessionStorage.removeItem('ontap_active_quiz');
-          if (view === 'admin' && user?.role !== 'ADMIN') {
-            setCurrentView('subjects');
-            return;
-          }
-          if (view === 'subjects') {
-            setSelectedSubject(null);
-            setCurrentView('subjects');
-            loadSubjects();
-          } else {
-            setCurrentView(view);
-          }
-        }}
+        onLogoClick={() => setIsSidebarOpen((prev) => !prev)}
       />
 
-      {/* Main Body */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 pb-20">
+      {/* Layout Shell: Left Sidebar + Main Content */}
+      <div className="flex-1 flex flex-col md:flex-row">
+        {isSidebarOpen && user && currentView !== 'lessons' && currentView !== 'quiz' && (
+          <Sidebar
+            user={user}
+            currentView={currentView}
+            onNavigate={(view) => {
+              sessionStorage.removeItem('ontap_active_quiz');
+              if (view === 'admin' && user?.role !== 'ADMIN') {
+                setCurrentView('subjects');
+                return;
+              }
+              if (view === 'subjects') {
+                setSelectedSubject(null);
+                setCurrentView('subjects');
+                loadSubjects();
+              } else {
+                setCurrentView(view);
+              }
+            }}
+          />
+        )}
+
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Main Body */}
+          <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-20">
+            {/* Back button (lessons / quiz views) */}
+            {(currentView === 'lessons' || currentView === 'quiz') && (
+              <div className="mb-4">
+                <button
+                  onClick={() => {
+                    sessionStorage.removeItem('ontap_active_quiz');
+                    if (currentView === 'quiz') {
+                      if (selectedSubject) {
+                        setCurrentView('lessons');
+                      } else if (quizData?.subject?.slug) {
+                        api.getSubject(quizData.subject.slug).then((subj) => {
+                          setSelectedSubject(subj);
+                          setCurrentView('lessons');
+                        }).catch(() => {
+                          setCurrentView('subjects');
+                        });
+                      } else {
+                        setCurrentView('subjects');
+                      }
+                    } else if (currentView === 'lessons') {
+                      setSelectedSubject(null);
+                      setCurrentView('subjects');
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-purple-700 transition-colors bg-white px-3.5 py-1.5 rounded-full border border-slate-200/80 shadow-sm cursor-pointer"
+                >
+                  <span aria-hidden="true">&larr;</span>{' '}
+                  {currentView === 'quiz' ? 'Danh sách bài' : 'Danh sách môn'}
+                </button>
+              </div>
+            )}
+
+            {/* Page Title Section */}
+            {currentView !== 'admin' && (
+              <div className="text-center mb-6">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 bg-clip-text text-transparent">
+                  {currentView === 'subjects'
+                    ? 'Danh Sách Môn Học'
+                    : currentView === 'lessons'
+                    ? (selectedSubject?.title || 'Danh Sách Bài Học')
+                    : currentView === 'quiz'
+                    ? (quizData?.lesson?.title || selectedLesson?.title || 'Làm Bài Thi')
+                    : 'Lịch Sử Làm Bài'}
+                </h1>
+                {currentView === 'quiz' && (
+                  <p className="mt-1 text-xs sm:text-sm md:text-base font-normal text-slate-500 max-w-2xl mx-auto">
+                    {`Tổng cộng ${quizData?.totalQuestions || 0} câu hỏi — Chấm điểm trực tiếp trên hệ thống`}
+                  </p>
+                )}
+              </div>
+            )}
         {errorMessage && (
           <div className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm flex items-center justify-between">
             <span>{errorMessage}</span>
@@ -925,8 +1011,10 @@ function MainApp() {
 
       {/* Footer */}
       <footer className="py-6 border-t border-slate-200/80 text-center text-xs text-slate-500">
-        <p>Hệ Thống Ôn Tập Trực Tuyến &bull; Bảo mật với NestJS & PostgreSQL</p>
+        <p>Hệ Thống Ôn Tập Trực Tuyến</p>
       </footer>
+        </div>
+      </div>
     </div>
   );
 }

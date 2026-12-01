@@ -78,26 +78,20 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 animate-fadeIn text-left">
-      {/* Top Controls: Nút xóa lịch sử (Bỏ nút về danh sách theo hình 1) */}
+      {/* Top Controls */}
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Lịch Sử Làm Bài
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Bấm vào từng bài để xem lại chi tiết câu đúng, câu sai và câu chưa làm
-          </p>
-        </div>
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          Lịch Sử Làm Bài
+        </h2>
 
         {history.length > 0 && (
           <button
             onClick={() => setIsConfirmDeleteOpen(true)}
             disabled={isLoading}
-            className="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-sm"
-            title="Xóa toàn bộ lịch sử thi khỏi hệ thống và giao diện"
+            className="p-2.5 text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all cursor-pointer shadow-sm"
+            title="Xóa lịch sử"
           >
-            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-            <span>Xóa lịch sử</span>
+            <Trash2 className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -146,15 +140,15 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
                 </h3>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1 text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {item.correctCount} Đúng
+                  <span className="flex items-center gap-1 text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100" title="Số câu đúng">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {item.correctCount}
                   </span>
-                  <span className="flex items-center gap-1 text-rose-500 font-semibold bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100">
-                    <XCircle className="w-3.5 h-3.5" /> {item.wrongCount} Sai
+                  <span className="flex items-center gap-1 text-rose-500 font-semibold bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100" title="Số câu sai">
+                    <XCircle className="w-3.5 h-3.5" /> {item.wrongCount}
                   </span>
                   {item.unansweredCount > 0 && (
-                    <span className="flex items-center gap-1 text-amber-600 font-semibold bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-100">
-                      <AlertTriangle className="w-3.5 h-3.5" /> {item.unansweredCount} Chưa làm
+                    <span className="flex items-center gap-1 text-amber-600 font-semibold bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-100" title="Số câu chưa làm">
+                      <AlertTriangle className="w-3.5 h-3.5" /> {item.unansweredCount}
                     </span>
                   )}
                   <span className="flex items-center gap-1 text-slate-400">
@@ -170,9 +164,6 @@ export const HistoryView: React.FC<HistoryViewProps> = () => {
                 <div className="text-right">
                   <div className="text-2xl font-black text-purple-700">
                     {item.score} <span className="text-xs font-semibold text-slate-400">/ 10</span>
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-500">
-                    {Math.round((item.correctCount / (item.totalQuestions || 1)) * 100)}% chính xác
                   </div>
                 </div>
                 <div className="p-2 rounded-xl bg-purple-50 group-hover:bg-purple-600 group-hover:text-white text-purple-700 transition-all">

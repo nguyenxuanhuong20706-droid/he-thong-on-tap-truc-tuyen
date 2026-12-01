@@ -16,7 +16,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom smooth scroll */
+/* Custom smooth scroll & compact desktop scale (~67-69% at 100% browser zoom) */
 html {
   scroll-behavior: smooth;
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 11px;
+  }
 }

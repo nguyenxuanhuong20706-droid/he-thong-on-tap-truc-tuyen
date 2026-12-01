@@ -11,6 +11,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
+  <script>
+    // Restore SPA sub-route redirected from 404.html (GitHub Pages)
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var p = params.get('p');
+      if (p) {
+        var base = '/he-thong-on-tap-truc-tuyen';
+        window.history.replaceState(null, '', base + p);
+      }
+    })();
+  </script>
 </head>
 
 <body class="bg-[#f8f9fe]">

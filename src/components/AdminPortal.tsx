@@ -1,23 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Users,
-  RefreshCw,
   AlertCircle,
-  Check,
-  Ban,
-  UserPlus,
   CheckCircle2,
-  Trash2,
-  Search,
-  KeyRound,
   X,
   ShieldCheck,
   ShieldAlert,
   Copy,
+  Lock,
+  Unlock,
+  KeyRound,
   LogOut,
-  History,
-  Shield,
-  Laptop,
+  Trash2,
 } from 'lucide-react';
 import {
   api,
@@ -77,9 +70,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
 
   // Access Management State (Synchronized)
   const [selectedUserIdForAccess, setSelectedUserIdForAccess] = useState<string>('');
+  const [accessUserSearch, setAccessUserSearch] = useState<string>('');
+  const [isAccessDropdownOpen, setIsAccessDropdownOpen] = useState<boolean>(false);
   const [userAccessDetail, setUserAccessDetail] = useState<UserAccessDetailResponse | null>(null);
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
-  const [accessNote, setAccessNote] = useState('');
 
   // MFA State for Admin
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
@@ -116,9 +110,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
       if (studentUsers.length > 0) {
         if (!selectedUserIdForAccess || !studentUsers.some((u) => u.id === selectedUserIdForAccess)) {
           setSelectedUserIdForAccess(studentUsers[0].id);
+          setAccessUserSearch(studentUsers[0].fullName || studentUsers[0].username);
         }
       } else {
         setSelectedUserIdForAccess('');
+        setAccessUserSearch('');
         setUserAccessDetail(null);
         setSelectedSubjectIds([]);
       }
@@ -241,8 +237,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
   };
 
   // Handle Device Transfer / Reset
-  const handleOpenDeviceTransfer = (targetUser: AdminUserItem) => {
-    setSelectedUserForDevice(targetUser);
+  const handleOpenDeviceTransfer = (targetUser?: AdminUserItem) => {
+    setSelectedUserForDevice(targetUser || studentUsers[0] || null);
     setDeviceTransferType('TRANSFER');
     setDeviceTransferReason('');
     setDeviceTransferResult(null);
@@ -297,10 +293,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
       const res = await api.adminSetUserAccess(
         selectedUserIdForAccess,
         selectedSubjectIds,
-        accessNote.trim() || undefined,
       );
       showNotification(res.message);
-      setAccessNote('');
       await loadData();
     } catch (err: any) {
       setError(err.message || 'Lỗi cập nhật quyền môn học');
@@ -358,8 +352,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
     }
   };
 
-  // Filter users
-  const filteredUsers = users.filter((u) => {
+  // Filter users (only learners, hide ADMIN accounts)
+  const studentUsers = users.filter((u) => u.role === 'USER');
+  const filteredUsers = studentUsers.filter((u) => {
     if (userFilter === 'active' && !u.isActive) return false;
     if (userFilter === 'locked' && u.isActive) return false;
 
@@ -372,7 +367,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
     return true;
   });
 
-  const studentUsers = users.filter((u) => u.role === 'USER');
   const currentAdminUser = users.find((u) => u.username === user?.username);
 
   if (user?.role !== 'ADMIN') {
@@ -383,24 +377,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
     <div className="bg-white rounded-3xl border border-purple-100 shadow-xl overflow-hidden animate-fadeIn text-left">
       {/* Top Header */}
       <div className="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-white">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 bg-clip-text text-transparent">
-            Quản Trị Hệ Thống
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Bảo mật 1 tài khoản = 1 thiết bị tin cậy = tối đa 1 phiên hoạt động
-          </p>
-        </div>
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-800 bg-clip-text text-transparent">
+          Quản Trị Hệ Thống
+        </h2>
 
         <div className="flex items-center gap-2">
           <button
             onClick={loadData}
             disabled={isLoading}
-            className="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border border-purple-100"
-            title="Làm mới dữ liệu từ Database"
+            className="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs transition-all cursor-pointer border border-purple-100"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            {isLoading ? 'Đang tải...' : 'Làm mới'}
           </button>
           <button
             onClick={onClose}
@@ -415,50 +402,46 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
       <div className="flex border-b border-slate-200 bg-slate-50/70 overflow-x-auto text-xs sm:text-sm font-semibold">
         <button
           onClick={() => setActiveTab('users')}
-          className={`px-5 py-3.5 border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+          className={`px-5 py-3.5 border-b-2 whitespace-nowrap cursor-pointer transition-colors ${
             activeTab === 'users'
               ? 'border-purple-600 text-purple-700 bg-white font-bold'
               : 'border-transparent text-slate-600 hover:text-purple-600'
           }`}
         >
-          <Users className="w-4 h-4" />
-          <span>Tài khoản & Thiết bị ({users.length})</span>
+          Tài khoản & Thiết bị
         </button>
 
         <button
           onClick={() => setActiveTab('access')}
-          className={`px-5 py-3.5 border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+          className={`px-5 py-3.5 border-b-2 whitespace-nowrap cursor-pointer transition-colors ${
             activeTab === 'access'
               ? 'border-purple-600 text-purple-700 bg-white font-bold'
               : 'border-transparent text-slate-600 hover:text-purple-600'
           }`}
         >
-          <KeyRound className="w-4 h-4" />
-          <span>Phân quyền Môn học</span>
+          Phân quyền Môn học
         </button>
 
         <button
           onClick={() => setActiveTab('transfers')}
-          className={`px-5 py-3.5 border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+          className={`px-5 py-3.5 border-b-2 whitespace-nowrap cursor-pointer transition-colors ${
             activeTab === 'transfers'
               ? 'border-purple-600 text-purple-700 bg-white font-bold'
               : 'border-transparent text-slate-600 hover:text-purple-600'
           }`}
         >
-          <History className="w-4 h-4" />
-          <span>Lịch sử Đổi Thiết bị ({transfers.length})</span>
+          Lịch sử Đổi Thiết bị
         </button>
 
         <button
           onClick={() => setActiveTab('security')}
-          className={`px-5 py-3.5 border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+          className={`px-5 py-3.5 border-b-2 whitespace-nowrap cursor-pointer transition-colors ${
             activeTab === 'security'
               ? 'border-purple-600 text-purple-700 bg-white font-bold'
               : 'border-transparent text-slate-600 hover:text-purple-600'
           }`}
         >
-          <Shield className="w-4 h-4" />
-          <span>Bảo mật & MFA Admin</span>
+          Bảo mật & MFA Admin
         </button>
       </div>
 
@@ -493,14 +476,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
             {/* Top controls */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-1 max-w-md">
-                <div className="relative w-full">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div className="w-full">
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Tìm theo username hoặc họ tên..."
-                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                   />
                 </div>
                 <select
@@ -516,10 +498,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
 
               <button
                 onClick={() => setIsCreateUserOpen(true)}
-                className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
               >
-                <UserPlus className="w-4 h-4" />
-                <span>+ Thêm học viên</span>
+                + Thêm học viên
               </button>
             </div>
 
@@ -528,16 +509,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-bold border-b border-slate-200">
                   <tr>
-                    <th className="py-3 px-3">Tài khoản</th>
-                    <th className="py-3 px-3">Họ và tên</th>
-                    <th className="py-3 px-2">Vai trò</th>
+                    <th className="py-3 px-4">Tên</th>
                     <th className="py-3 px-3">Thiết bị tin cậy</th>
                     <th className="py-3 px-2 text-center">Đổi TB</th>
                     <th className="py-3 px-2 text-center">Phiên</th>
                     <th className="py-3 px-2 text-center">Môn cấp</th>
-                    <th className="py-3 px-2 text-center">Bài làm</th>
-                    <th className="py-3 px-2">Trạng thái</th>
-                    <th className="py-3 px-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -545,31 +521,73 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                     const isExceeded = u.deviceTransferCount >= 2;
                     return (
                       <tr key={u.id} className="hover:bg-purple-50/40 transition-colors">
-                        <td className="py-3 px-3 font-bold text-slate-900">{u.username}</td>
-                        <td className="py-3 px-3">{u.fullName || '—'}</td>
-                        <td className="py-3 px-2">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                              u.role === 'ADMIN'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-indigo-100 text-indigo-800'
-                            }`}
-                          >
-                            {u.role}
-                          </span>
+                        {/* Name + Username + Inline Action Icons (Figure 3 layout) */}
+                        <td className="py-3 px-4 min-w-[240px]">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className={!u.isActive ? 'opacity-50' : ''}>
+                              <div className="font-bold text-slate-900 text-sm leading-tight">
+                                {u.fullName || u.username}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {u.username}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleToggleUserActive(u)}
+                                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                  u.isActive
+                                    ? 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
+                                    : 'text-rose-600 bg-rose-50 hover:bg-rose-100'
+                                }`}
+                                title={u.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                              >
+                                {u.isActive ? (
+                                  <Unlock className="w-4 h-4" />
+                                ) : (
+                                  <Lock className="w-4 h-4" />
+                                )}
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  setSelectedUserForReset(u);
+                                  setIsResetPasswordOpen(true);
+                                }}
+                                className="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors cursor-pointer"
+                                title="Đặt lại mật khẩu"
+                              >
+                                <KeyRound className="w-4 h-4" />
+                              </button>
+
+                              {u.hasActiveSession && (
+                                <button
+                                  onClick={() => handleRevokeSession(u)}
+                                  className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Đăng xuất phiên hiện tại"
+                                >
+                                  <LogOut className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => handleDeleteUser(u)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                title="Xóa tài khoản"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
                         </td>
 
                         {/* Device info */}
                         <td className="py-3 px-3">
-                          {u.role === 'ADMIN' ? (
-                            <span className="text-[11px] text-slate-400">Không áp dụng</span>
-                          ) : u.activeDevice ? (
+                          {u.activeDevice ? (
                             <div>
-                              <div className="font-semibold text-slate-800 flex items-center gap-1">
-                                <Laptop className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                                <span className="truncate max-w-[140px]" title={u.activeDevice.deviceName}>
-                                  {u.activeDevice.deviceName}
-                                </span>
+                              <div className="font-semibold text-slate-800 truncate max-w-[160px]" title={u.activeDevice.deviceName}>
+                                {u.activeDevice.deviceName}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono">
                                 {u.activeDevice.deviceId.slice(0, 12)}...
@@ -584,34 +602,28 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
 
                         {/* Device transfer counter */}
                         <td className="py-3 px-2 text-center">
-                          {u.role === 'USER' ? (
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isExceeded
-                                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                  : u.deviceTransferCount > 0
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                              title={
-                                isExceeded
-                                  ? 'Cảnh báo: Tài khoản đã đạt hoặc vượt ngưỡng 2 lần đổi thiết bị khuyến nghị'
-                                  : `${u.deviceTransferCount} lần đổi thiết bị`
-                              }
-                            >
-                              {isExceeded && '⚠️ '}
-                              {u.deviceTransferCount}/2
-                            </span>
-                          ) : (
-                            '—'
-                          )}
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isExceeded
+                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                : u.deviceTransferCount > 0
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                            title={
+                              isExceeded
+                                ? 'Cảnh báo: Tài khoản đã đạt hoặc vượt ngưỡng 2 lần đổi thiết bị khuyến nghị'
+                                : `${u.deviceTransferCount} lần đổi thiết bị`
+                            }
+                          >
+                            {u.deviceTransferCount}/2
+                          </span>
                         </td>
 
                         {/* Session status */}
                         <td className="py-3 px-2 text-center">
                           {u.hasActiveSession ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
                               Đang online
                             </span>
                           ) : (
@@ -624,99 +636,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                         <td className="py-3 px-2 text-center font-bold text-purple-700">
                           {u.activeSubjectCount} môn
                         </td>
-                        <td className="py-3 px-2 text-center">{u.attemptCount}</td>
-                        <td className="py-3 px-2">
-                          {u.isActive ? (
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                              Hoạt động
-                            </span>
-                          ) : (
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">
-                              Bị khóa
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-3 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1 flex-wrap">
-                            {u.role === 'USER' && (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    setSelectedUserIdForAccess(u.id);
-                                    setActiveTab('access');
-                                  }}
-                                  className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-lg transition-colors cursor-pointer text-[11px]"
-                                  title="Phân quyền môn học"
-                                >
-                                  Môn
-                                </button>
-                                <button
-                                  onClick={() => handleOpenDeviceTransfer(u)}
-                                  className={`px-2 py-1 font-bold rounded-lg transition-colors cursor-pointer text-[11px] ${
-                                    isExceeded
-                                      ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
-                                      : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
-                                  }`}
-                                  title="Đặt lại / Chuyển liên kết thiết bị"
-                                >
-                                  Đổi TB
-                                </button>
-                              </>
-                            )}
-
-                            {u.hasActiveSession && (
-                              <button
-                                onClick={() => handleRevokeSession(u)}
-                                className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                                title="Thu hồi phiên (giữ nguyên thiết bị tin cậy)"
-                              >
-                                <LogOut className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-
-                            <button
-                              onClick={() => {
-                                setSelectedUserForReset(u);
-                                setIsResetPasswordOpen(true);
-                              }}
-                              className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-colors cursor-pointer text-[11px]"
-                              title="Đặt lại mật khẩu"
-                            >
-                              Đổi MK
-                            </button>
-
-                            {u.role !== 'ADMIN' && (
-                              <>
-                                <button
-                                  onClick={() => handleToggleUserActive(u)}
-                                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                    u.isActive
-                                      ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
-                                      : 'text-emerald-600 hover:bg-emerald-50'
-                                  }`}
-                                  title={u.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-                                >
-                                  <Ban className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteUser(u)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Xóa vĩnh viễn tài khoản khỏi hệ thống"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
                       </tr>
                     );
                   })}
                   {filteredUsers.length === 0 && (
                     <tr>
-                      <td colSpan={10} className="text-center py-8 text-slate-400">
+                      <td colSpan={5} className="text-center py-8 text-slate-400">
                         Không tìm thấy tài khoản phù hợp
                       </td>
                     </tr>
@@ -728,121 +653,169 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
         )}
 
         {/* ==================== TAB 2: ACCESS MANAGEMENT ==================== */}
-        {activeTab === 'access' && (
-          <div className="space-y-6">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-2">
-                Chọn học viên để phân quyền:
-              </label>
-              <select
-                value={selectedUserIdForAccess}
-                onChange={(e) => setSelectedUserIdForAccess(e.target.value)}
-                className="w-full max-w-md px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold focus:outline-none focus:border-purple-600 bg-white"
-              >
-                {studentUsers.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.username} {u.fullName ? `(${u.fullName})` : ''} — Đang có {u.activeSubjectCount} môn
-                  </option>
-                ))}
-              </select>
-            </div>
+        {activeTab === 'access' && (() => {
+          const normalizeVi = (str: string) =>
+            str
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/đ/g, 'd')
+              .replace(/Đ/g, 'd')
+              .toLowerCase();
+          const q = normalizeVi(accessUserSearch.trim());
+          const suggestedLearners = q
+            ? studentUsers.filter(
+                (u) =>
+                  normalizeVi(u.fullName || '').includes(q) ||
+                  normalizeVi(u.username).includes(q),
+              )
+            : studentUsers;
 
-            {userAccessDetail && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Danh sách môn học hệ thống ({subjects.length} môn)
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSubjectIds(subjects.map((s) => s.id))}
-                      className="text-xs text-purple-700 hover:underline font-bold cursor-pointer"
-                    >
-                      Chọn tất cả
-                    </button>
-                    <span className="text-slate-300">|</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSubjectIds([])}
-                      className="text-xs text-slate-500 hover:underline cursor-pointer"
-                    >
-                      Bỏ chọn tất cả
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {subjects.map((sub) => {
-                    const isChecked = selectedSubjectIds.includes(sub.id);
-                    return (
-                      <label
-                        key={sub.id}
-                        className={`p-3.5 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
-                          isChecked
-                            ? 'bg-purple-50/70 border-purple-300 shadow-sm'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedSubjectIds([...selectedSubjectIds, sub.id]);
-                            } else {
-                              setSelectedSubjectIds(selectedSubjectIds.filter((id) => id !== sub.id));
-                            }
-                          }}
-                          className="mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
-                        />
-                        <div className="flex-1">
-                          <div className="font-bold text-slate-900 text-xs sm:text-sm">{sub.title}</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {sub.lessonCount} bài học • {sub.questionCount} câu hỏi
-                          </div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Ghi chú phân quyền (tùy chọn):</label>
+          return (
+            <div className="space-y-6">
+              {/* Top Row: Learner Search Autocomplete + Save Button */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
                   <input
                     type="text"
-                    value={accessNote}
-                    onChange={(e) => setAccessNote(e.target.value)}
-                    placeholder="ví dụ: Cấp quyền học kỳ 2..."
-                    className="w-full max-w-md px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-purple-600"
+                    value={accessUserSearch}
+                    onFocus={() => setIsAccessDropdownOpen(true)}
+                    onBlur={() => setTimeout(() => setIsAccessDropdownOpen(false), 150)}
+                    onChange={(e) => {
+                      setAccessUserSearch(e.target.value);
+                      setIsAccessDropdownOpen(true);
+                    }}
+                    placeholder="Tìm kiếm"
+                    className="w-full px-5 py-2.5 rounded-full bg-[#f0f2f5] hover:bg-[#e8ebf0] focus:bg-white border border-transparent focus:border-purple-300 focus:ring-2 focus:ring-purple-200 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-500 outline-none transition-all"
                   />
+
+                  {isAccessDropdownOpen && (
+                    <div className="absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-lg z-30 max-h-60 overflow-y-auto py-1">
+                      {suggestedLearners.length > 0 ? (
+                        suggestedLearners.map((u) => {
+                          const isSelected = u.id === selectedUserIdForAccess;
+                          return (
+                            <button
+                              key={u.id}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setSelectedUserIdForAccess(u.id);
+                                setAccessUserSearch(u.fullName || u.username);
+                                setIsAccessDropdownOpen(false);
+                              }}
+                              className={`w-full px-4 py-2.5 text-left text-xs sm:text-sm flex items-center justify-between transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-purple-50 text-purple-700 font-bold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <div>
+                                <div className="font-semibold">{u.fullName || u.username}</div>
+                                <div className="text-[11px] text-slate-400">{u.username}</div>
+                              </div>
+                              <span className="text-[11px] text-purple-600 font-semibold">
+                                {u.activeSubjectCount} môn
+                              </span>
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="px-4 py-3 text-xs text-slate-400 text-center">
+                          Không tìm thấy học viên phù hợp
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <div className="pt-2">
+                {userAccessDetail && (
                   <button
                     onClick={handleSaveAccess}
                     disabled={isLoading}
-                    className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer flex items-center gap-1.5"
+                    className="px-6 py-2.5 rounded-full bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-md cursor-pointer transition-colors disabled:opacity-50"
                   >
-                    <Check className="w-4 h-4" />
-                    <span>Lưu phân quyền ({selectedSubjectIds.length} môn được chọn)</span>
+                    Lưu
                   </button>
-                </div>
+                )}
               </div>
-            )}
-          </div>
-        )}
+
+              {userAccessDetail && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <h3 className="text-sm font-bold text-slate-800">
+                      Danh sách môn học hệ thống
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubjectIds(subjects.map((s) => s.id))}
+                        className="text-xs text-purple-700 hover:underline font-bold cursor-pointer"
+                      >
+                        Chọn tất cả
+                      </button>
+                      <span className="text-slate-300">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubjectIds([])}
+                        className="text-xs text-slate-500 hover:underline cursor-pointer"
+                      >
+                        Bỏ chọn tất cả
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {subjects.map((sub) => {
+                      const isChecked = selectedSubjectIds.includes(sub.id);
+                      return (
+                        <label
+                          key={sub.id}
+                          className={`p-3.5 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
+                            isChecked
+                              ? 'bg-purple-50/70 border-purple-300 shadow-sm'
+                              : 'bg-white border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedSubjectIds([...selectedSubjectIds, sub.id]);
+                              } else {
+                                setSelectedSubjectIds(selectedSubjectIds.filter((id) => id !== sub.id));
+                              }
+                            }}
+                            className="mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
+                          />
+                          <div className="flex-1">
+                            <div className="font-bold text-slate-900 text-xs sm:text-sm">{sub.title}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {sub.lessonCount} bài học • {sub.questionCount} câu hỏi
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ==================== TAB 3: DEVICE TRANSFERS AUDIT ==================== */}
         {activeTab === 'transfers' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">Lịch sử Chuyển và Đặt lại Thiết bị</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Ghi lại mọi thao tác Admin cấp lại mã liên kết thiết bị mới, lý do và thời điểm.
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-bold text-slate-900 text-sm">Lịch sử Đổi Thiết bị</h3>
+              <button
+                onClick={() => handleOpenDeviceTransfer()}
+                disabled={studentUsers.length === 0}
+                className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer disabled:opacity-50"
+              >
+                Đổi thiết bị
+              </button>
             </div>
 
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
@@ -1102,12 +1075,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
       )}
 
       {/* ==================== MODAL: DEVICE TRANSFER / RESET ==================== */}
-      {isDeviceTransferOpen && selectedUserForDevice && (
+      {isDeviceTransferOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-purple-100 animate-scaleUp">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-extrabold text-slate-900 text-lg">
-                Đổi Thiết Bị: {selectedUserForDevice.username}
+                Đổi Thiết Bị
               </h3>
               <button
                 onClick={() => {
@@ -1120,7 +1093,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
               </button>
             </div>
 
-            {deviceTransferResult ? (
+            {deviceTransferResult && selectedUserForDevice ? (
               <div className="space-y-4 animate-fadeIn">
                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 space-y-2">
                   <div className="font-bold flex items-center gap-1.5 text-sm text-emerald-800">
@@ -1145,7 +1118,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                   className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow"
                 >
                   <Copy className="w-4 h-4" />
-                  <span>{copiedCode ? 'Đã sao chép!' : 'Sao chép mã gửi học viên'}</span>
+                  <span>{copiedCode ? 'Đã sao chép!' : 'Sao chép thông báo gửi học viên'}</span>
                 </button>
 
                 <button
@@ -1153,15 +1126,35 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                     setIsDeviceTransferOpen(false);
                     setDeviceTransferResult(null);
                   }}
-                  className="w-full py-2 text-xs text-slate-500 hover:text-slate-700"
+                  className="w-full py-2 text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   Hoàn tất
                 </button>
               </div>
             ) : (
               <form onSubmit={handleExecuteDeviceTransfer} className="space-y-4 text-xs sm:text-sm">
+                {/* Select Learner */}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Chọn học viên</label>
+                  <select
+                    required
+                    value={selectedUserForDevice?.id || ''}
+                    onChange={(e) => {
+                      const found = studentUsers.find((u) => u.id === e.target.value) || null;
+                      setSelectedUserForDevice(found);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-purple-600 bg-white"
+                  >
+                    {studentUsers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.fullName || u.username} ({u.username}) — Đổi TB: {u.deviceTransferCount}/2
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Warning if exceeded or reaching 2 transfers */}
-                {selectedUserForDevice.deviceTransferCount >= 2 && (
+                {selectedUserForDevice && selectedUserForDevice.deviceTransferCount >= 2 && (
                   <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 flex items-start gap-2 animate-fadeIn">
                     <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
                     <div>
@@ -1196,10 +1189,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                   />
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl text-xs text-slate-600 leading-relaxed">
-                  Thiết bị cũ sẽ bị hủy liên kết ngay. Toàn bộ phiên hiện tại bị thu hồi. Học viên cần nhập mã mới trên thiết bị mới để liên kết lại.
-                </div>
-
                 <div className="pt-2 flex justify-end gap-2">
                   <button
                     type="button"
@@ -1210,10 +1199,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onClose }) => {
                   </button>
                   <button
                     type="submit"
-                    disabled={isLoading}
-                    className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold cursor-pointer"
+                    disabled={isLoading || !selectedUserForDevice}
+                    className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold cursor-pointer disabled:opacity-50"
                   >
-                    Xác nhận đặt lại & Tạo mã mới
+                    Xác nhận đổi
                   </button>
                 </div>
               </form>
