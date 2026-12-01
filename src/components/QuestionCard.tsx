@@ -41,7 +41,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         lefts.push(p.left);
       }
     }
-    if (lefts.length < 2) return null;
+    const metaMode = question.metadata?.matchingMode || review?.metadata?.matchingMode;
+    const minLefts = metaMode === 'ONE_TO_ONE_MATCHING' || metaMode === 'INLINE_DRAG_DROP' ? 1 : 2;
+    if (lefts.length < minLefts) return null;
 
     const rawTokensList: string[] =
       question.metadata?.tokens ||
